@@ -6795,3 +6795,64 @@ button:not(.switch) {
 .theme-light .sidebar :is(.sidebar-bottom, .sidebar-user, .nav-separator) {
   border-color: #6D9FD8 !important;
 }
+
+
+/* USER-REQUESTED SIDEBAR COLORS — navy background and pure black text in both themes */
+.theme-dark .sidebar,
+.theme-light .sidebar {
+  background: #102440 !important;
+  border-right-color: #24415F !important;
+  color: #000000 !important;
+}
+
+/* Navigation labels: Home, Learn by Level, Explore, Sandbox, Settings, etc. */
+.theme-dark .sidebar .nav-item,
+.theme-light .sidebar .nav-item,
+.theme-dark .sidebar .nav-item:hover,
+.theme-light .sidebar .nav-item:hover,
+.theme-dark .sidebar .nav-item.active,
+.theme-light .sidebar .nav-item.active,
+.theme-dark .sidebar .nav-item.premium,
+.theme-light .sidebar .nav-item.premium,
+.theme-dark .sidebar .nav-item.premium.active,
+.theme-light .sidebar .nav-item.premium.active {
+  color: #000000 !important;
+}
+
+/* Other sidebar wording also stays black */
+.theme-dark .sidebar .brand-name,
+.theme-light .sidebar .brand-name,
+.theme-dark .sidebar .nav-caption,
+.theme-light .sidebar .nav-caption,
+.theme-dark .sidebar .sidebar-user-copy strong,
+.theme-light .sidebar .sidebar-user-copy strong,
+.theme-dark .sidebar .sidebar-user-copy span,
+.theme-light .sidebar .sidebar-user-copy span,
+.theme-dark .sidebar .sidebar-premium strong,
+.theme-light .sidebar .sidebar-premium strong,
+.theme-dark .sidebar .sidebar-premium > span,
+.theme-light .sidebar .sidebar-premium > span,
+.theme-dark .sidebar .sidebar-premium-link,
+.theme-light .sidebar .sidebar-premium-link {
+  color: #000000 !important;
+}
+
+/* Keep sidebar hover and selected backgrounds within the navy-blue palette */
+.theme-dark .sidebar .nav-item:hover,
+.theme-light .sidebar .nav-item:hover {
+  background: #16315C !important;
+}
+.theme-dark .sidebar .nav-item.active,
+.theme-light .sidebar .nav-item.active {
+  background: #1B3B68 !important;
+  border-color: #1769E0 !important;
+}
+.theme-dark .sidebar .sidebar-premium,
+.theme-light .sidebar .sidebar-premium {
+  background: #16315C !important;
+  border-color: #24415F !important;
+}
+.theme-dark .sidebar :is(.sidebar-bottom, .sidebar-user, .nav-separator),
+.theme-light .sidebar :is(.sidebar-bottom, .sidebar-user, .nav-separator) {
+  border-color: #24415F !important;
+}
