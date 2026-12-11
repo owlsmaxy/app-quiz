@@ -7136,3 +7136,75 @@ button:not(.switch) {
 @media (prefers-reduced-motion: reduce) {
   .dashboard-system-welcome h2, .dashboard-system-welcome p { transition: none; }
 }
+
+
+/* Atlas welcome companion — polished metallic mascot */
+.dashboard-system-intro {
+  min-height: 245px;
+  padding-right: clamp(175px, 25vw, 270px);
+}
+.dashboard-system-mascot {
+  position: absolute;
+  top: 50%;
+  right: clamp(10px, 3vw, 34px);
+  width: clamp(145px, 20vw, 220px);
+  height: 205px;
+  display: grid;
+  place-items: center;
+  transform: translateY(-46%);
+  pointer-events: none;
+}
+.atlas-mascot-svg {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 12px 22px rgba(0, 8, 25, .42));
+  animation: atlas-mascot-float 4.8s ease-in-out infinite;
+}
+.mascot-orbit {
+  position: absolute;
+  width: 86%;
+  height: 45%;
+  border: 1px solid rgba(70, 190, 255, .22);
+  border-radius: 50%;
+  transform: rotate(-22deg);
+  box-shadow: 0 0 22px rgba(25, 143, 255, .1);
+}
+.mascot-orbit-two {
+  width: 100%;
+  height: 56%;
+  border-color: rgba(81, 170, 255, .12);
+  transform: rotate(28deg);
+}
+.mascot-spark {
+  position: absolute;
+  z-index: 2;
+  color: #7beaff;
+  text-shadow: 0 0 14px #19aaff;
+}
+.mascot-spark-one { top: 23px; right: 18px; font-size: 22px; }
+.mascot-spark-two { bottom: 43px; left: 12px; font-size: 28px; }
+@keyframes atlas-mascot-float {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-8px) rotate(1deg); }
+}
+@media (max-width: 650px) {
+  .dashboard-system-intro {
+    min-height: 0;
+    padding-right: 18px;
+    padding-bottom: 176px;
+  }
+  .dashboard-system-mascot {
+    top: auto;
+    right: 50%;
+    bottom: -12px;
+    width: 154px;
+    height: 166px;
+    transform: translateX(50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-mascot-svg { animation: none; }
+}
