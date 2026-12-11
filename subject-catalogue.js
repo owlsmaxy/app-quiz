@@ -1080,6 +1080,269 @@
   }
   load();
 
+
+  // Curated textbook curricula. Chapters and sections are stored as real catalogue
+  // records so the TOC, notes, search, bookmarks and topic navigation all use one model.
+  const textbookMathBlueprints = {
+    'pp-mathematics': [
+      ['Pre-number activities', 'Build early mathematical thinking through play and concrete objects.', [
+        ['Sorting and grouping', 'Sorting means putting objects together because they share a feature such as colour, shape, size or use.', 'Example: Put all red bottle tops in one group and all blue bottle tops in another.'],
+        ['Matching and pairing', 'Matching connects objects that belong together. Pairing makes groups of two.', 'Example: Give each cup one spoon. Check that no cup has two spoons or none.'],
+        ['Ordering', 'Ordering places objects in a sequence, for example from smallest to largest.', 'Example: Arrange three sticks from shortest to longest.'],
+        ['Patterns', 'A pattern repeats in a predictable way. Find the part that repeats and continue it.', 'Example: Red, blue, red, blue, __. The missing colour is red.']
+      ]],
+      ['Numbers', 'Meet number names and connect them to real quantities.', [
+        ['Rote counting', 'Say number names in the correct order while pointing or moving one step at a time.', 'Example: Count aloud: one, two, three, four, five.'],
+        ['Number recognition', 'A numeral is a written symbol used to show a number. Recognise the symbol and say its name.', 'Example: The symbol 3 is read as “three”.'],
+        ['Counting concrete objects', 'Count each object once. The last number said tells how many objects are in the group.', 'Example: Touch four blocks one by one: 1, 2, 3, 4. There are four blocks.'],
+        ['Number sequencing', 'A number sequence follows a counting order. Find which number comes before or after another.', 'Example: 1, 2, __, 4. The missing number is 3.'],
+        ['Number writing', 'Form number symbols carefully, following the correct direction and shape.', 'Example: Trace the numeral 2, then write it independently.']
+      ]],
+      ['Measurement', 'Compare everyday objects using direct observation and simple language.', [
+        ['Length and sides', 'Compare objects as long or short and notice the sides around familiar objects.', 'Example: A ruler is longer than an eraser.'],
+        ['Mass', 'Mass describes how heavy or light an object is.', 'Example: A stone is usually heavier than a dry leaf.'],
+        ['Capacity', 'Capacity is how much a container can hold.', 'Example: A large bottle can hold more water than a small cup.'],
+        ['Time and routines', 'Use words such as morning, afternoon, today and tomorrow to describe daily events.', 'Example: We eat breakfast in the morning.'],
+        ['Money', 'Recognise familiar Kenyan coins and use them in simple play activities.', 'Example: Identify a KSh 1 coin in a pretend shop.'],
+        ['Area', 'Area is the surface covered by a flat object.', 'Example: A large book cover covers more surface than a small card.']
+      ]],
+      ['Geometry', 'Explore lines and familiar flat shapes in the environment.', [
+        ['Lines', 'A line can be straight, curved, horizontal or vertical.', 'Example: The edge of a ruler is straight; a winding road is curved.'],
+        ['Shapes', 'Recognise shapes by looking at their sides, corners and curved edges.', 'Example: A triangle has three straight sides; a circle has no corners.']
+      ]]
+    ],
+    'pp2-mathematics': [
+      ['Pre-number activities', 'Strengthen sorting, matching, ordering and pattern recognition.', [
+        ['Sorting and grouping', 'Group objects by one or more features, then explain the rule used.', 'Example: Group buttons by colour, then sort each group by size.'],
+        ['Matching and pairing', 'Match objects by shape, size or purpose and make one-to-one pairs.', 'Example: Match five picture cards to five identical objects.'],
+        ['Ordering', 'Arrange objects or pictures in a sequence using a clear rule.', 'Example: Arrange three containers from least capacity to greatest capacity.'],
+        ['Patterns', 'Identify a repeating unit and use it to continue or complete a pattern.', 'Example: Circle, square, circle, square, __. The next shape is a circle.']
+      ]],
+      ['Numbers to 20', 'Count, recognise, sequence and write numbers with growing confidence.', [
+        ['Counting to 30', 'Count forward in order and keep one number word for each object or action.', 'Example: Count 1 to 30 while moving one counter for each number.'],
+        ['Number recognition to 20', 'Recognise numerals and connect each symbol to its number name.', 'Example: Show the numeral 14 and say “fourteen”.'],
+        ['Number value', 'A number tells how many objects are in a group.', 'Example: 12 counters represent twelve objects.'],
+        ['Sequencing and writing', 'Place numerals in order and practise forming them clearly.', 'Example: 16 comes after 15 and before 17.'],
+        ['Putting together', 'Addition joins two groups to find the total.', 'Example: 3 bottle tops + 2 bottle tops = 5 bottle tops.'],
+        ['Taking away', 'Subtraction removes objects from a group to find what remains.', 'Example: 5 oranges − 2 oranges = 3 oranges.']
+      ]],
+      ['Measurement', 'Use comparison and simple practical activities to describe quantities.', [
+        ['Length and sides', 'Compare lengths and describe sides of familiar objects.', 'Example: A desk is longer than a book.'],
+        ['Mass and capacity', 'Compare heavy and light objects and compare how much containers hold.', 'Example: A full 1-litre bottle holds more than a half-litre bottle.'],
+        ['Time', 'Describe daily routines and recognise simple time words.', 'Example: School begins in the morning.'],
+        ['Money', 'Recognise coins and use them in simple buying-and-selling role play.', 'Example: Two KSh 1 coins make KSh 2.'],
+        ['Area', 'Compare the surface covered by objects or shapes.', 'Example: Cover a book with square paper pieces and count them.']
+      ]],
+      ['Geometry', 'Identify and describe basic geometric features.', [
+        ['Lines', 'Recognise straight and curved lines in drawings and objects.', 'Example: Draw one straight line and one curved line.'],
+        ['Shapes', 'Name common shapes and compare their sides and corners.', 'Example: A rectangle has four sides and four corners.']
+      ]]
+    ],
+    'primary-mathematics': [
+      ['Numbers and place value', 'Understand how whole numbers are represented and compared.', [
+        ['Number concept and place value', 'The value of a digit depends on its position. In 352, 3 represents three hundreds.', 'Example: 352 = 300 + 50 + 2.'],
+        ['Whole numbers and ordering', 'Compare whole numbers using place value and the symbols <, > and =.', 'Example: 508 > 480 because 5 hundreds is greater than 4 hundreds.'],
+        ['Factors and multiples', 'A factor divides a number exactly; a multiple is the result of multiplying by a whole number.', 'Example: Factors of 12 include 1, 2, 3, 4, 6 and 12.'],
+        ['Fractions', 'A fraction represents equal parts of a whole. The denominator counts total equal parts.', 'Example: 3/4 means three of four equal parts.'],
+        ['Decimals and percentages', 'Decimals use place value after the decimal point. Percent means out of one hundred.', 'Example: 0.5 = 1/2 = 50%.']
+      ]],
+      ['Operations and problem solving', 'Choose and apply arithmetic operations accurately.', [
+        ['Addition and subtraction', 'Addition combines quantities. Subtraction finds a difference or a remaining amount.', 'Example: 347 + 125 = 472. Check by calculating 472 − 125 = 347.'],
+        ['Multiplication', 'Multiplication is equal groups or repeated addition.', 'Example: 6 × 4 = 4 + 4 + 4 + 4 + 4 + 4 = 24.'],
+        ['Division', 'Division shares a quantity equally or counts how many groups fit.', 'Example: 24 ÷ 6 = 4 because six groups of four make 24.'],
+        ['Order of operations', 'Evaluate brackets first, then multiplication or division, then addition or subtraction.', 'Example: 3 + 4 × 2 = 3 + 8 = 11.'],
+        ['Word problems', 'Identify the known values, the question and the operation that connects them.', 'Example: 5 packets contain 8 pencils each, so 5 × 8 = 40 pencils.']
+      ]],
+      ['Algebra and patterns', 'Use symbols and number patterns to describe relationships.', [
+        ['Number patterns', 'A sequence follows a rule. Compare consecutive terms to identify the rule.', 'Example: 4, 7, 10, 13 increases by 3 each time.'],
+        ['Expressions and variables', 'A variable is a letter that represents a number.', 'Example: If x = 5, then x + 3 = 8.'],
+        ['Simple equations', 'An equation states that two expressions have equal values.', 'Example: x + 6 = 10, so x = 10 − 6 = 4.']
+      ]],
+      ['Geometry', 'Describe shapes, angles and spatial relationships.', [
+        ['Lines and angles', 'Angles measure a turn between two rays and are measured in degrees.', 'Example: A right angle measures 90°.'],
+        ['2D shapes', 'Two-dimensional shapes have length and width.', 'Example: A rectangle has opposite sides equal and four right angles.'],
+        ['3D objects', 'Three-dimensional objects have length, width and height.', 'Example: A cube has six square faces.'],
+        ['Perimeter and area', 'Perimeter is the distance around a shape; area is the surface inside it.', 'Example: A rectangle 5 cm by 3 cm has perimeter 16 cm and area 15 cm².']
+      ]],
+      ['Measurement', 'Measure quantities using appropriate units and instruments.', [
+        ['Length, mass and capacity', 'Select suitable metric units and convert between related units.', 'Example: 2 m = 200 cm.'],
+        ['Time and temperature', 'Read clocks and calendars and interpret temperature scales.', 'Example: 90 minutes = 1 hour 30 minutes.'],
+        ['Money and rates', 'Calculate totals, change and simple unit rates.', 'Example: 3 notebooks at KSh 40 each cost 3 × 40 = KSh 120.']
+      ]],
+      ['Data handling and probability', 'Collect, represent and interpret information.', [
+        ['Tables and graphs', 'Organise data in tables and represent it with suitable graphs.', 'Example: A bar chart can compare the number of learners choosing each sport.'],
+        ['Mean, median and mode', 'Mean is the total divided by count; median is the middle value; mode occurs most often.', 'Example: For 2, 3, 3, 8, the mean is 4, median is 3 and mode is 3.'],
+        ['Chance and probability', 'Probability describes how likely an event is, from impossible to certain.', 'Example: A fair coin has probability 1/2 of landing heads.']
+      ]]
+    ],
+    'cbc-junior-mathematics': [
+      ['Number', 'Develop fluency with rational numbers, powers and numerical reasoning.', [
+        ['Integers and rational numbers', 'Integers include negative whole numbers, zero and positive whole numbers. Rational numbers can be written as fractions.', 'Example: −3 + 7 = 4.'],
+        ['Fractions, decimals and percentages', 'Convert between equivalent fraction, decimal and percentage forms.', 'Example: 3/5 = 0.6 = 60%.'],
+        ['Ratio and proportion', 'A ratio compares quantities. Equivalent ratios preserve the same relationship.', 'Example: 2:3 is equivalent to 4:6.'],
+        ['Indices and roots', 'An index tells how many times a base is used as a factor.', 'Example: 2³ = 2 × 2 × 2 = 8; √49 = 7.']
+      ]],
+      ['Algebra', 'Represent relationships with expressions, equations and graphs.', [
+        ['Algebraic expressions', 'Combine like terms and use the distributive property.', 'Example: 3x + 2x − 4 = 5x − 4.'],
+        ['Linear equations', 'Keep an equation balanced by applying the same operation to both sides.', 'Example: 3x + 5 = 20 → 3x = 15 → x = 5.'],
+        ['Inequalities', 'An inequality compares values using <, >, ≤ or ≥.', 'Example: x + 2 < 7 gives x < 5.'],
+        ['Sequences and relationships', 'Describe a sequence using a term-to-term or position rule.', 'Example: 5, 8, 11, 14 has nth term 3n + 2.']
+      ]],
+      ['Geometry and measurement', 'Use properties of shapes, angles and measurement.', [
+        ['Angles and polygons', 'Use angle facts and properties of polygons to calculate unknown angles.', 'Example: Interior angles of a triangle add to 180°.'],
+        ['Triangles and quadrilaterals', 'Classify shapes by sides, angles, parallel lines and symmetry.', 'Example: A parallelogram has two pairs of parallel opposite sides.'],
+        ['Perimeter, area and volume', 'Apply formulae to calculate boundary length, surface area and space occupied.', 'Example: A cuboid 4 × 3 × 2 cm has volume 24 cm³.'],
+        ['Scale drawing and similarity', 'Similar shapes have equal corresponding angles and proportional corresponding sides.', 'Example: A scale of 1:100 means 1 cm represents 100 cm.']
+      ]],
+      ['Graphs and functions', 'Represent numerical relationships visually and algebraically.', [
+        ['Cartesian coordinates', 'An ordered pair (x, y) locates a point on the coordinate plane.', 'Example: (3, 2) means move 3 right and 2 up.'],
+        ['Linear graphs', 'A straight-line graph represents a constant rate of change.', 'Example: y = 2x + 1 has gradient 2 and y-intercept 1.'],
+        ['Functions and relationships', 'A function assigns exactly one output to each allowed input.', 'Example: If f(x) = 2x + 3, then f(4) = 11.']
+      ]],
+      ['Statistics and probability', 'Summarise data and reason about uncertainty.', [
+        ['Data collection and representation', 'Choose a suitable method to collect data and display it clearly.', 'Example: Use a frequency table to record class transport choices.'],
+        ['Averages and spread', 'Use mean, median, mode and range to describe a data set.', 'Example: For 4, 6, 8, mean = 6 and range = 4.'],
+        ['Probability', 'For equally likely outcomes, probability is favourable outcomes divided by total outcomes.', 'Example: P(rolling an even number) = 3/6 = 1/2.']
+      ]]
+    ],
+    'senior-mathematics': [
+      ['Numbers and algebra', 'Extend algebraic reasoning and solve more complex quantitative problems.', [
+        ['Real numbers and surds', 'Real numbers include rational and irrational values. Simplify radicals using perfect-square factors.', 'Example: √72 = √(36 × 2) = 6√2.'],
+        ['Indices and logarithms', 'Use index laws and logarithm laws to simplify expressions and solve equations.', 'Example: log₁₀(1000) = 3 because 10³ = 1000.'],
+        ['Quadratic expressions and equations', 'A quadratic has the form ax² + bx + c = 0, where a is not zero.', 'Example: x² − 5x + 6 = 0 factors to (x − 2)(x − 3) = 0, so x = 2 or 3.'],
+        ['Sequences and series', 'An arithmetic sequence has a constant difference; a geometric sequence has a constant ratio.', 'Example: 3, 6, 12, 24 is geometric with ratio 2.']
+      ]],
+      ['Functions and graphs', 'Model relationships using equations, graphs and transformations.', [
+        ['Functions and domains', 'The domain is the set of allowed inputs; the range is the set of resulting outputs.', 'Example: For f(x) = x², f(−2) = 4.'],
+        ['Polynomial and rational functions', 'Polynomial functions combine powers of x; rational functions are ratios of polynomials.', 'Example: f(x) = x² − 3x + 2 is a quadratic polynomial.'],
+        ['Exponential and logarithmic functions', 'Exponential models describe repeated multiplicative change; logarithms reverse exponentiation.', 'Example: 2³ = 8, so log₂(8) = 3.']
+      ]],
+      ['Geometry and trigonometry', 'Apply geometric relationships and trigonometric ratios.', [
+        ['Similarity and enlargement', 'Similar figures have equal corresponding angles and a common scale factor.', 'Example: A length of 4 cm enlarged by scale factor 3 becomes 12 cm.'],
+        ['Circle geometry', 'Use angle and chord relationships to solve problems involving circles.', 'Example: The angle at the centre is twice the angle at the circumference standing on the same arc.'],
+        ['Trigonometric ratios', 'In a right triangle, sine, cosine and tangent relate an angle to side lengths.', 'Example: sin θ = opposite/hypotenuse. If opposite = 3 and hypotenuse = 5, sin θ = 3/5.'],
+        ['Trigonometric graphs and identities', 'Sine and cosine are periodic functions. The Pythagorean identity links their values.', 'Example: sin²θ + cos²θ = 1.']
+      ]],
+      ['Calculus', 'Study rates of change and accumulation using differentiation and integration.', [
+        ['Limits and continuity', 'A limit describes the value a function approaches as the input approaches a point.', 'Example: lim(x→2) (x + 3) = 5.'],
+        ['Differentiation', 'The derivative gives the instantaneous rate of change or gradient of a curve.', 'Example: If y = x³, then dy/dx = 3x².'],
+        ['Applications of derivatives', 'Use derivatives to find stationary points, increasing or decreasing intervals and rates of change.', 'Example: For y = x² − 4x, dy/dx = 2x − 4; the stationary point occurs at x = 2.'],
+        ['Integration', 'An indefinite integral reverses differentiation; a definite integral measures signed accumulation.', 'Example: ∫2x dx = x² + C.']
+      ]],
+      ['Statistics and probability', 'Analyse data and calculate probabilities in practical contexts.', [
+        ['Data presentation and summary', 'Use suitable tables, charts and summary measures to describe a data set.', 'Example: The median is the middle value after sorting observations.'],
+        ['Probability models', 'Use sample spaces and probability rules to model random events.', 'Example: P(A or B) = P(A) + P(B) for mutually exclusive events.'],
+        ['Correlation and interpretation', 'Correlation describes the direction and strength of association, not necessarily causation.', 'Example: A positive correlation means larger values of one variable tend to accompany larger values of another.']
+      ]]
+    ],
+    '844-mathematics': [
+      ['Algebra', 'Develop algebraic techniques used throughout secondary mathematics.', [
+        ['Expressions and factorisation', 'Expand brackets and factorise expressions by identifying common factors or patterns.', 'Example: x² + 5x + 6 = (x + 2)(x + 3).'],
+        ['Linear and simultaneous equations', 'Solve equations and pairs of equations using substitution or elimination.', 'Example: x + y = 7 and x − y = 1 gives x = 4, y = 3.'],
+        ['Quadratic equations', 'Solve quadratic equations by factorisation, completing the square or the quadratic formula.', 'Example: x² − 9 = 0 gives x = ±3.'],
+        ['Sequences and series', 'Find terms and sums of arithmetic and geometric progressions.', 'Example: The nth term of 4, 7, 10, … is 3n + 1.']
+      ]],
+      ['Geometry and mensuration', 'Use geometric properties and formulae to solve measurement problems.', [
+        ['Angles and polygons', 'Apply angle properties of parallel lines, triangles and polygons.', 'Example: The interior angle sum of a pentagon is (5 − 2) × 180° = 540°.'],
+        ['Circle theorems', 'Use relationships between angles, chords, tangents and arcs.', 'Example: A radius meets a tangent at 90° at the point of contact.'],
+        ['Area and volume', 'Calculate areas, surface areas and volumes of common plane and solid figures.', 'Example: Cylinder volume V = πr²h.'],
+        ['Vectors and transformations', 'Represent translations and directed quantities using vectors.', 'Example: (2, 1) + (3, −2) = (5, −1).']
+      ]],
+      ['Trigonometry', 'Use trigonometric ratios and identities to solve triangle and periodic problems.', [
+        ['Right-triangle ratios', 'SOH CAH TOA links sine, cosine and tangent to side ratios.', 'Example: For opposite 6 and hypotenuse 10, sin θ = 6/10 = 0.6.'],
+        ['Sine and cosine rules', 'Use the sine rule or cosine rule when a right-triangle ratio is not sufficient.', 'Example: a/sin A = b/sin B = c/sin C.'],
+        ['Bearings and elevation', 'Measure directions clockwise from north and angles above or below the horizontal.', 'Example: A bearing of 090° points due east.'],
+        ['Trigonometric graphs', 'Graph sine, cosine and tangent and identify their periods and key features.', 'Example: y = sin x repeats every 360° (or 2π radians).']
+      ]],
+      ['Coordinate geometry', 'Connect algebraic equations with geometric lines and curves.', [
+        ['Gradient and distance', 'Calculate the slope and distance between points on the coordinate plane.', 'Example: Gradient through (1, 2) and (3, 6) is (6 − 2)/(3 − 1) = 2.'],
+        ['Equation of a straight line', 'Use y = mx + c, where m is gradient and c is the vertical intercept.', 'Example: A line with gradient 3 and intercept 2 is y = 3x + 2.'],
+        ['Conic sections', 'Study loci and standard properties of circles and other conic curves.', 'Example: A circle centred at the origin with radius 4 has x² + y² = 16.']
+      ]],
+      ['Calculus', 'Introduce differentiation and integration and their applications.', [
+        ['Differentiation from first principles', 'The derivative is the limiting gradient of a curve as the interval becomes very small.', 'Example: The derivative of x² is 2x.'],
+        ['Rules of differentiation', 'Use power, sum and constant-multiple rules to differentiate functions.', 'Example: d/dx(4x³ − 2x) = 12x² − 2.'],
+        ['Applications of differentiation', 'Use gradients to study turning points, motion and optimisation.', 'Example: If s = t² + 3t, velocity v = ds/dt = 2t + 3.'],
+        ['Integration and area', 'Integrate powers of x and use definite integrals to calculate areas.', 'Example: ∫₀² 2x dx = [x²]₀² = 4.']
+      ]],
+      ['Statistics and probability', 'Collect, represent and interpret numerical data.', [
+        ['Measures of central tendency', 'Mean, median and mode describe different forms of a typical value.', 'Example: For 2, 4, 4, 10, mean = 5, median = 4 and mode = 4.'],
+        ['Measures of dispersion', 'Range and standard deviation describe how spread out values are.', 'Example: Range = maximum − minimum.'],
+        ['Probability', 'Calculate probabilities using equally likely outcomes and probability laws.', 'Example: P(a six on a fair die) = 1/6.']
+      ]]
+    ],
+    'uni-mathematics': [
+      ['Functions and precalculus', 'Establish the function concepts required for university mathematics.', [
+        ['Functions, domains and ranges', 'A function maps each allowed input to exactly one output. The domain is the input set and the range is the output set.', 'Example: f(x) = x² has f(−3) = 9.'],
+        ['Polynomial and rational functions', 'Study roots, factors, asymptotes and graph behaviour of polynomial and rational functions.', 'Example: x² − 4 = (x − 2)(x + 2), so the roots are ±2.'],
+        ['Exponential and logarithmic functions', 'Use inverse relationships and laws of exponents and logarithms.', 'Example: ln(e⁵) = 5.'],
+        ['Trigonometric functions', 'Define trigonometric functions on the unit circle and study their graphs and identities.', 'Example: sin²x + cos²x = 1.']
+      ]],
+      ['Limits and continuity', 'Formalise the behaviour of functions near a point and across intervals.', [
+        ['Intuitive limits', 'A limit is the value approached by a function as its input approaches a specified value.', 'Example: lim(x→3)(2x + 1) = 7.'],
+        ['Limit laws', 'Sum, product, quotient and composition laws allow limits to be evaluated systematically.', 'Example: lim(x→2)(x² + 3x) = 4 + 6 = 10.'],
+        ['Continuity', 'A function is continuous at a point when its value and limit agree there and are finite.', 'Example: Polynomials are continuous for all real x.'],
+        ['Formal limit definition', 'The epsilon-delta definition expresses precisely how close function values can be made to a limit.', 'Example: For f(x) = 2x, choosing δ = ε/2 ensures |f(x) − f(a)| < ε.']
+      ]],
+      ['Differential calculus', 'Develop derivative rules and interpret derivatives as rates of change.', [
+        ['Derivative from first principles', 'The derivative is the limit of the average rate of change over a shrinking interval.', 'Example: For f(x) = x², f′(x) = 2x.'],
+        ['Differentiation rules', 'Apply power, product, quotient and chain rules to differentiate functions.', 'Example: d/dx(x³ + 4x) = 3x² + 4.'],
+        ['Implicit and inverse differentiation', 'Differentiate relations without isolating y and use inverse-function relationships.', 'Example: From x² + y² = 25, 2x + 2y(dy/dx) = 0.'],
+        ['Higher derivatives', 'Differentiate repeatedly to study concavity, acceleration and local behaviour.', 'Example: If s(t) = t³, velocity is 3t² and acceleration is 6t.']
+      ]],
+      ['Applications of derivatives', 'Use derivatives to analyse and optimise mathematical models.', [
+        ['Related rates', 'Relate rates of change of connected quantities using differentiation with respect to time.', 'Example: If A = πr², then dA/dt = 2πr(dr/dt).'],
+        ['Critical points and extrema', 'Find stationary or critical points and classify local maxima and minima.', 'Example: f(x) = x² − 4x has f′(x) = 2x − 4, so its stationary point is x = 2.'],
+        ['Curve sketching', 'Use derivatives, intercepts and asymptotes to understand graph shape.', 'Example: f′(x) > 0 on an interval means f is increasing there.'],
+        ['Optimisation', 'Translate a practical problem into an objective function, then use derivatives to find an optimum.', 'Example: For a fixed perimeter rectangle, a square gives the greatest area.']
+      ]],
+      ['Integral calculus', 'Define integration and connect accumulation to differentiation.', [
+        ['Antiderivatives', 'An antiderivative F satisfies F′(x) = f(x).', 'Example: An antiderivative of 3x² is x³ + C.'],
+        ['Definite integrals and area', 'A definite integral accumulates signed area over an interval.', 'Example: ∫₀² x dx = [x²/2]₀² = 2.'],
+        ['Fundamental theorem of calculus', 'Differentiation and integration are inverse processes under suitable conditions.', 'Example: d/dx ∫₀ˣ t² dt = x².'],
+        ['Substitution', 'Use a change of variable to simplify an integral containing a composite function.', 'Example: ∫2x cos(x²) dx; let u = x² to obtain sin(x²) + C.']
+      ]],
+      ['Linear algebra', 'Study vectors, matrices and systems of linear equations.', [
+        ['Vectors and vector spaces', 'Vectors have magnitude and direction; vector spaces support addition and scalar multiplication.', 'Example: (1, 2) + (3, 4) = (4, 6).'],
+        ['Matrices and operations', 'Matrices represent linear transformations and systems of equations.', 'Example: [[1,2],[3,4]] + [[0,1],[1,0]] = [[1,3],[4,4]].'],
+        ['Determinants and inverses', 'A determinant helps determine whether a square matrix is invertible.', 'Example: det([[a,b],[c,d]]) = ad − bc.'],
+        ['Eigenvalues and eigenvectors', 'An eigenvector changes by a scalar factor under a linear transformation.', 'Example: Av = λv defines an eigenvector v and eigenvalue λ.']
+      ]],
+      ['Probability and statistics', 'Model uncertainty, summarise data and make statistical inferences.', [
+        ['Probability foundations', 'Probability assigns values from 0 to 1 to events and follows addition and multiplication rules.', 'Example: For a fair die, P(odd) = 3/6 = 1/2.'],
+        ['Random variables and distributions', 'A random variable assigns numerical values to outcomes; a distribution describes their probabilities.', 'Example: A Bernoulli variable takes values 0 and 1.'],
+        ['Expectation and variance', 'Expectation is the long-run average; variance measures squared spread around the mean.', 'Example: Var(X) = E(X²) − [E(X)]².'],
+        ['Sampling and confidence intervals', 'Use sample data to estimate population parameters and quantify uncertainty.', 'Example: A confidence interval is an estimate range constructed by a stated procedure.'],
+        ['Hypothesis testing and regression', 'Test claims using sample evidence and model relationships between variables.', 'Example: A fitted line ŷ = a + bx predicts y from x; association alone does not prove causation.']
+      ]]
+    ]
+  };
+
+  function installTextbookMath(subjectId, parts) {
+    const target = disciplines.flatMap(item => item.subjects).find(item => item.id === subjectId);
+    if (!target) return;
+    let chapterIndex = 0;
+    target.specializations = parts.map((part, partIndex) => {
+      const partId = `atlas-${subjectId}-part-${partIndex + 1}`;
+      const chapters = part[2].map((chapter) => {
+        chapterIndex += 1;
+        const chapterId = `atlas-${subjectId}-chapter-${chapterIndex}`;
+        const sections = chapter[2].map((section, sectionIndex) => {
+          const sectionId = `atlas-${subjectId}-section-${chapterIndex}-${sectionIndex + 1}`;
+          const lessonId = `${sectionId}-note`;
+          const note = `${section[1]}\\n\\nWorked example\\n${section[2]}\\n\\nCheck your understanding: identify the rule used in the example, then try changing one of the given values.`;
+          return subtopic(sectionId, chapterId, section[0], section[1], [
+            lesson(lessonId, sectionId, `${section[0]} — explanation and worked example`, note)
+          ], []);
+        });
+        return course(chapterId, partId, chapter[0], chapter[1], sections);
+      });
+      return specialization(partId, subjectId, part[0], part[1], chapters);
+    });
+  }
+
+  Object.entries(textbookMathBlueprints).forEach(([subjectId, parts]) => installTextbookMath(subjectId, parts));
+
   function allDisciplines() { return [...disciplines, ...customDisciplines]; }
   function allSubjects() { return [...disciplines.flatMap(d => d.subjects.map(s => ({ ...s, discipline: d }))), ...customSubjects.map(s => ({ ...s, discipline: allDisciplines().find(d => d.id === s.disciplineId) }))]; }
   function getById(items, id) { return items.find(item => item.id === id) || null; }
