@@ -1330,7 +1330,7 @@
         const sections = chapter[2].map((section, sectionIndex) => {
           const sectionId = `atlas-${subjectId}-section-${chapterIndex}-${sectionIndex + 1}`;
           const lessonId = `${sectionId}-note`;
-          const note = `${section[1]}\\n\\nWorked example\\n${section[2]}\\n\\nCheck your understanding: identify the rule used in the example, then try changing one of the given values.`;
+          const note = `${section[1]}\n\nWorked example\n${section[2]}\n\nCheck your understanding: identify the rule used in the example, then try changing one of the given values.`;
           return subtopic(sectionId, chapterId, section[0], section[1], [
             lesson(lessonId, sectionId, `${section[0]} — explanation and worked example`, note)
           ], []);
