@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import test from 'node:test';
 
 const appSource = fs.readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+const quizUISource = fs.readFileSync(new URL('../quiz-ui.js', import.meta.url), 'utf8');
 const stylesSource = fs.readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 
 test('Spoken voice feedback announces exact correct and incorrect phrases', () => {
@@ -25,7 +26,7 @@ test('Spoken voice feedback respects voiceFeedback setting and feedbackMuted set
 });
 
 test('Voice toggle is available on quiz page and settings page', () => {
-  assert.match(appSource, /id="voice-toggle"/);
+  assert.match(quizUISource, /id="voice-toggle"/);
   assert.match(appSource, /data-setting-toggle="voiceFeedback"/);
 });
 

@@ -8,19 +8,31 @@
   <meta name="description" content="Level up your knowledge with short, thoughtful quizzes on Atlas Learn.">
   <title>Atlas Learn — Make every answer count</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Montserrat:wght@400;500;600;700;800&family=Nunito:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&family=Roboto:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
-    rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
-  <!-- Public Supabase configuration only. Never put service-role or Groq secrets here. -->
-  <script src="supabase-config.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.56.0"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+  <script defer src="loading-state.js"></script>
+  <!-- Public Supabase configuration only. Never put service-role or provider secrets here. -->
+  <script defer src="supabase-config.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.56.0"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+  <script defer src="education-data.js"></script>
+  <script defer src="question-bank.js"></script>
+  <script defer src="subject-catalogue.js"></script>
+  <script defer src="learning-library.js"></script>
+  <script defer src="supabase-client.js"></script>
+  <script defer src="ai-service.js"></script>
+  <script defer src="quiz-engine.js"></script>
+  <script defer src="quiz-ui.js"></script>
+  <script defer src="app.js"></script>
 </head>
 
 <body>
+  <div class="app-loading" id="app-loading" role="status" aria-live="polite">
+    <span class="loading-brand">Atlas Learn</span>
+    <div class="loading-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p>Loading your learning space…</p>
+    <p class="loading-waking" id="loading-waking" hidden>Waking up Atlas Learn… this can take a few seconds.</p>
+  </div>
+  <noscript><div class="noscript-message"><strong>Atlas Learn needs JavaScript to run quizzes.</strong><br>Enable JavaScript in your browser and reload this page. Your saved learning data stays on this device.</div></noscript>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar" aria-label="Main navigation">
       <a class="brand" href="#home" aria-label="Atlas Learn home">
@@ -61,7 +73,9 @@
         <div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong
             id="current-page-label">Home</strong></div>
         <div class="topbar-actions">
-          <span class="demo-pill"><span></span> Demo mode</span>
+          <button type="button" class="demo-pill" id="mode-pill" data-page="auth" aria-label="Guest mode. Sign in to sync your progress.">
+            <span aria-hidden="true"></span><span class="mode-pill-label">Guest mode</span>
+          </button>
           <button type="button" class="icon-button notification-button" aria-label="Notifications are off"
             title="Manage notifications in Settings" data-page="settings">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -72,19 +86,13 @@
           <button type="button" class="top-avatar" id="top-avatar" aria-label="Open profile"></button>
         </div>
       </header>
+      <div class="connection-status" id="connection-status" role="status" aria-live="polite" hidden>You’re offline. Atlas Learn will reconnect when your connection returns.</div>
       <main class="content" id="main-content" tabindex="-1"></main>
     </div>
     <div class="mobile-scrim" id="mobile-scrim"></div>
     <div id="membership-gate-root" hidden></div>
     <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
   </div>
-  <script src="education-data.js"></script>
-  <script src="question-bank.js"></script>
-  <script src="subject-catalogue.js"></script>
-  <script src="learning-library.js"></script>
-  <script src="supabase-client.js"></script>
-  <script src="ai-service.js"></script>
-  <script src="app.js"></script>
 </body>
 
 </html>

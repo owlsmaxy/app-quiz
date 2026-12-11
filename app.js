@@ -133,12 +133,13 @@ const defaultState = {
       facultyId: '', programmeId: '', academicYearId: '', semesterId: '', subjectId: '', topicId: ''
     }
   },
-  settings: { theme: 'light', font: 'DM Sans', fontSize: 15, notifications: false, sound: false, voiceFeedback: false, feedbackMuted: false, reducedMotion: false },
+  settings: { theme: 'system', font: 'System', fontSize: 15, notifications: false, sound: false, voiceFeedback: false, feedbackMuted: false, reducedMotion: false, quizHintsDismissed: false },
   stats: { xp: 0, points: 0, quizzes: 0, correct: 0, streak: 0, lastActiveDate: '', activeDates: [], completedChallenges: [] },
   history: [],
   certificates: [],
   customQuestions: [],
   quizAttempts: [],
+  questionStats: {},
   topicPerformance: {},
   membershipUsage: { month: '', quizzesStarted: 0 },
   topicCompletions: []
@@ -159,12 +160,12 @@ function loadState() {
       certificates: Array.isArray(saved.certificates) ? saved.certificates : [],
       customQuestions: Array.isArray(saved.customQuestions) ? saved.customQuestions : [],
       quizAttempts: Array.isArray(saved.quizAttempts) ? saved.quizAttempts : [],
+      questionStats: saved.questionStats && typeof saved.questionStats === 'object' ? saved.questionStats : {},
       topicPerformance: saved.topicPerformance && typeof saved.topicPerformance === 'object' ? saved.topicPerformance : {},
       membershipUsage: saved.membershipUsage && typeof saved.membershipUsage === 'object'
         ? saved.membershipUsage : structuredClone(defaultState.membershipUsage),
       topicCompletions: Array.isArray(saved.topicCompletions) ? saved.topicCompletions : []
     };
-    const validFonts = ['DM Sans', 'Inter', 'Poppins', 'Montserrat', 'Outfit', 'Roboto', 'Space Grotesk', 'Nunito', 'Nunito Sans'];
     const numberOrDefault = (value, fallback = 0) => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : fallback;
     restored.profile.name = typeof restored.profile.name === 'string' ? restored.profile.name.slice(0, 40) : defaultState.profile.name;
     restored.profile.email = typeof restored.profile.email === 'string' ? restored.profile.email.slice(0, 120) : '';
@@ -226,8 +227,8 @@ function loadState() {
       restored.profile.membershipStartedAt = '';
       restored.profile.membershipExpiresAt = '';
     }
-    restored.settings.theme = restored.settings.theme === 'dark' ? 'dark' : 'light';
-    restored.settings.font = validFonts.includes(restored.settings.font) ? restored.settings.font : defaultState.settings.font;
+    restored.settings.theme = ['system', 'light', 'dark'].includes(restored.settings.theme) ? restored.settings.theme : 'system';
+    restored.settings.quizHintsDismissed = Boolean(restored.settings.quizHintsDismissed);
     restored.settings.fontSize = Math.min(18, Math.max(14, numberOrDefault(restored.settings.fontSize, defaultState.settings.fontSize)));
     restored.settings.notifications = Boolean(restored.settings.notifications);
     restored.settings.sound = Boolean(restored.settings.sound);
@@ -284,6 +285,14 @@ function loadState() {
     restored.topicPerformance = Object.fromEntries(Object.entries(restored.topicPerformance)
       .filter(([key, entries]) => typeof key === 'string' && Array.isArray(entries))
       .map(([key, entries]) => [key, entries.filter(entry => entry && ['beginner', 'intermediate', 'advanced'].includes(entry.difficulty) && typeof entry.correct === 'boolean' && Number.isFinite(Date.parse(entry.date))).slice(-20)]));
+    restored.questionStats = Object.fromEntries(Object.entries(restored.questionStats)
+      .filter(([id, entry]) => typeof id === 'string' && entry && typeof entry === 'object')
+      .slice(-1000)
+      .map(([id, entry]) => [id, {
+        attempts: numberOrDefault(entry.attempts),
+        correct: numberOrDefault(entry.correct),
+        incorrect: numberOrDefault(entry.incorrect)
+      }]));
     const catalogSubjects = [...AtlasEducation.subjects, ...AtlasEducation.university.flatMap(faculty => faculty.programmes).flatMap(programme => programme.units)];
     const topicCompletions = new Map();
     for (const completion of restored.topicCompletions) {
@@ -377,6 +386,7 @@ let membershipExpiryTimer = null;
 let certificatePreviewId = null;
 let verificationId = null;
 let reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+let systemThemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
 const main = document.getElementById('main-content');
 const toastRegion = document.getElementById('toast-region');
@@ -794,6 +804,16 @@ function renderUser() {
     <button class="icon-button" type="button" aria-label="Manage demo profile" data-page="${state.profile.signedIn ? 'profile' : 'auth'}">${icons.profile}</button>`;
   const avatar = document.getElementById('top-avatar');
   avatar.textContent = initials(user);
+  const modePill = document.getElementById('mode-pill');
+  if (modePill) {
+    const accountConnected = Boolean(cloudSession?.user);
+    modePill.dataset.page = accountConnected ? 'profile' : 'auth';
+    modePill.title = accountConnected ? 'Your account is connected.' : 'Sign in to sync progress across devices.';
+    modePill.setAttribute('aria-label', accountConnected
+      ? 'Account connected. Open your profile.'
+      : 'Guest mode. Sign in to sync your progress.');
+    modePill.querySelector('.mode-pill-label').textContent = accountConnected ? 'Signed in' : 'Guest mode';
+  }
 }
 function pageHeading(eyebrow, title, description, action = '') {
   return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
@@ -871,6 +891,8 @@ function dashboardPage() {
         <div class="hero-actions">
           <button type="button" class="primary-button" data-start-quiz="${recommendation.id}">Start Learning ${icons.arrowRight}</button>
           <button type="button" class="outline-button" data-page="explore-subjects">Explore Subjects ${icons.arrowRight}</button>
+          <button type="button" class="secondary-button" data-start-quick10>Quick 10 ${icons.arrowRight}</button>
+          <button type="button" class="secondary-button" data-start-endless>Endless practice ${icons.arrowRight}</button>
         </div>
       </div>
       <div class="hero-art" aria-hidden="true">
@@ -1029,7 +1051,7 @@ function explorePage() {
     const searchMatch = `${quiz.title} ${quiz.description} ${categoryFor(quiz.category)?.name || ''}`.toLowerCase().includes(searchQuery.toLowerCase());
     return categoryMatch && searchMatch;
   });
-  return `${pageHeading('KEEP YOUR CURIOSITY CLOSE', 'Explore quizzes', 'Short, thoughtful sessions to grow your knowledge.', '<div class="heading-actions"><button type="button" class="secondary-button" data-page="quiz-builder">Build a custom quiz</button><button type="button" class="secondary-button" data-page="categories">Browse categories</button></div>')}
+  return `${pageHeading('KEEP YOUR CURIOSITY CLOSE', 'Explore quizzes', 'Short, thoughtful sessions to grow your knowledge.', '<div class="heading-actions"><button type="button" class="primary-button" data-start-quick10>Quick 10</button><button type="button" class="secondary-button" data-start-endless>Endless practice</button><button type="button" class="secondary-button" data-page="quiz-builder">Build a custom quiz</button><button type="button" class="secondary-button" data-page="categories">Browse categories</button></div>')}
     <div class="filter-bar"><label class="search-box">${icons.search}<input id="quiz-search" type="search" value="${escapeHTML(searchQuery)}" placeholder="Search quizzes..." aria-label="Search quizzes"></label>
       <button class="filter-chip ${selectedCategory === 'all' ? 'active' : ''}" data-category-filter="all">All topics</button>
       ${categories.map(category => `<button class="filter-chip ${selectedCategory === category.id ? 'active' : ''}" data-category-filter="${category.id}">${category.emoji} ${category.name}</button>`).join('')}
@@ -1935,7 +1957,8 @@ function startGeneratedQuiz() {
     kind: 'bank', questions: chosen, current: 0, selected: null, answers: [],
     responses: [], review: [], feedbackAnnounced: [], remaining: activeQuiz.duration * 60, finished: false,
     timerEnabled: activeQuiz.duration > 0, immediateFeedback: quizBuilderDraft.mode === 'practice' && quizBuilderDraft.immediateFeedback,
-    mode: quizBuilderDraft.mode, confirming: false, savedAttemptId: '', startedAt: Date.now()
+    mode: quizBuilderDraft.mode, confirming: false, savedAttemptId: '', startedAt: Date.now(),
+    showHints: !state.settings.quizHintsDismissed
   };
   quizBuilderDraft.preview = false;
   quizBuilderPreviewQuestions = [];
@@ -1954,16 +1977,129 @@ function startQuiz(quizId) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
     [questions[index], questions[swapIndex]] = [questions[swapIndex], questions[index]];
   }
-  quizSession = { questions, current: 0, selected: null, answers: [], feedbackAnnounced: [], remaining: 0, finished: false, timerEnabled: true, startedAt: Date.now() };
+  quizSession = { questions, current: 0, selected: null, answers: [], feedbackAnnounced: [], remaining: 0, finished: false, timerEnabled: true, startedAt: Date.now(), showHints: !state.settings.quizHintsDismissed };
   navigate('quiz');
 }
-function bankAnswerText(question, answer) {
-  if (answer === null || answer === undefined || answer === '') return 'Unanswered';
-  return Array.isArray(answer) ? answer.join(', ') : String(answer);
+function practiceQuestionPool() {
+  const legacyQuestions = quizzes.filter(quiz => !quiz.premium).flatMap(quiz =>
+    quiz.questions.map((question, index) => ({
+      id: `legacy:${quiz.id}:${index}`,
+      subjectId: quiz.category,
+      topicId: quiz.id,
+      difficulty: ({ easy: 'beginner', medium: 'intermediate', hard: 'advanced' })[quiz.difficulty.toLowerCase()] || 'beginner',
+      type: 'multiple-choice',
+      instructions: 'Choose the best answer.',
+      prompt: question.prompt,
+      options: question.options,
+      correctAnswer: question.options[question.answer],
+      explanation: question.explanation
+    }))
+  );
+  return [...AtlasQuestionBank.questions, ...state.customQuestions, ...legacyQuestions];
 }
-function bankCorrectAnswerText(question) {
-  if (Array.isArray(question.correctAnswer)) return question.correctAnswer.join(' / ');
-  return String(question.correctAnswer);
+function startBankPractice(questions, title, { unlimited = false, loopState = null, loopPool = questions } = {}) {
+  if (!questions.length) {
+    showToast('There are not enough questions available to start this practice session.', 'warning');
+    return;
+  }
+  if (!recordQuizStart()) return;
+  if (timerId) window.clearInterval(timerId);
+  activeQuiz = {
+    id: unlimited ? 'endless-practice' : 'quick-10',
+    title,
+    category: 'learning',
+    difficulty: 'Mixed',
+    duration: 0,
+    premium: false,
+    description: unlimited ? 'Questions repeat only after the full practice bank has been seen.' : 'A short mix from the available question bank.',
+    metadata: {
+      countryId: '', curriculumId: '', educationLevelId: '', gradeId: '', subjectId: '', topicId: ''
+    }
+  };
+  quizSession = {
+    kind: 'bank',
+    questions: [...questions],
+    current: 0,
+    selected: null,
+    answers: [],
+    responses: questions.map(() => null),
+    review: [],
+    feedbackAnnounced: [],
+    remaining: 0,
+    finished: false,
+    timerEnabled: false,
+    immediateFeedback: true,
+    mode: 'practice',
+    confirming: false,
+    savedAttemptId: '',
+    startedAt: Date.now(),
+    showHints: !state.settings.quizHintsDismissed,
+    unlimited,
+    loopPool: [...loopPool],
+    loopState
+  };
+  navigate('quiz');
+}
+function startQuickTen() {
+  const questions = AtlasQuizEngine.quickTen(practiceQuestionPool());
+  if (questions.length < 10) {
+    showToast('Quick 10 needs at least ten questions. Try a subject quiz instead.', 'warning');
+    return;
+  }
+  startBankPractice(questions, 'Quick 10');
+}
+function startEndlessPractice() {
+  const pool = practiceQuestionPool();
+  const first = AtlasQuizEngine.nextEndlessQuestion(pool, state.questionStats);
+  if (!first.question) {
+    showToast('No practice questions are available yet.', 'warning');
+    return;
+  }
+  startBankPractice([first.question], 'Endless practice', {
+    unlimited: true,
+    loopPool: pool,
+    loopState: first.state
+  });
+}
+function startMistakeRetry() {
+  if (!activeQuiz || !quizSession) return;
+  const missed = quizSession.answers.filter(answer => answer && !answer.correct).map(answer => {
+    if (answer.question) return answer.question;
+    return {
+      id: `retry:${activeQuiz.id}:${answer.prompt}`,
+      subjectId: activeQuiz.category || '',
+      topicId: activeQuiz.id,
+      difficulty: 'beginner',
+      type: 'multiple-choice',
+      instructions: 'Choose the best answer.',
+      prompt: answer.prompt,
+      options: answer.options,
+      correctAnswer: answer.options[answer.answer],
+      explanation: answer.explanation
+    };
+  });
+  if (!missed.length) {
+    showToast('There are no missed questions to retry.', 'warning');
+    return;
+  }
+  startBankPractice(missed, 'Retry mistakes');
+}
+async function shareQuizResult() {
+  const correct = quizSession?.answers?.filter(answer => answer?.correct).length || 0;
+  const total = quizSession?.questions?.length || 0;
+  const text = `I scored ${correct}/${total} (${Math.round(correct / Math.max(1, total) * 100)}%) in ${activeQuiz?.title || 'Atlas Learn'}!`;
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'My Atlas Learn result', text });
+      return;
+    }
+    if (!navigator.clipboard?.writeText) throw new Error('Clipboard sharing is unavailable in this browser.');
+    await navigator.clipboard.writeText(text);
+    showToast('Result copied. Share it with a friend!', 'success');
+  } catch (error) {
+    if (error?.name === 'AbortError') return;
+    showToast(error?.message || 'Could not share this result.', 'warning');
+  }
 }
 function bankResponseComplete(response) {
   return Array.isArray(response) ? response.length > 0 : response !== null && response !== undefined && String(response).trim() !== '';
@@ -1985,83 +2121,42 @@ function updateBankResponse(response) {
     if (state.settings.sound && !state.settings.feedbackMuted) playFeedback(quizSession.answers[index].correct);
   }
 }
-function bankQuizPage() {
+function recordEndlessAnswer() {
+  if (!quizSession?.unlimited || quizSession.kind !== 'bank' || quizSession.recordedStats?.has(quizSession.current)) return;
   const question = quizSession.questions[quizSession.current];
-  if (!question) return explorePage();
   const response = quizSession.responses[quizSession.current];
-  const answered = bankResponseComplete(response);
-  const correct = answered && AtlasQuestionBank.gradeAnswer(question, response);
-  const showFeedback = quizSession.immediateFeedback && answered;
-  const progress = ((quizSession.current + 1) / quizSession.questions.length) * 100;
-  const selectedOptions = Array.isArray(response) ? response : [response];
-  const typeLabel = question.type.replaceAll('-', ' ');
-  let answerControl = '';
-  if (['multiple-choice', 'true-false', 'multiple-answer'].includes(question.type)) {
-    answerControl = `<div class="answer-list ${question.type === 'multiple-answer' ? 'multiple-answer-list' : ''}">${question.options.map((option, index) => {
-      const selected = selectedOptions.includes(option);
-      const isCorrect = Array.isArray(question.correctAnswer) ? question.correctAnswer.includes(option) : question.correctAnswer === option;
-      const className = showFeedback && isCorrect ? 'correct' : showFeedback && selected ? 'incorrect' : '';
-      const selectionRole = question.type === 'multiple-answer' ? 'checkbox' : 'radio';
-      return `<button type="button" class="answer-option ${className} ${selected ? 'selected' : ''}" data-bank-option="${escapeHTML(option)}" role="${selectionRole}" aria-checked="${selected}" aria-pressed="${selected}"><span class="answer-key" aria-hidden="true">${question.type === 'multiple-answer' ? selected ? '✓' : '+' : String.fromCharCode(65 + index)}</span><span>${escapeHTML(option)}</span></button>`;
-    }).join('')}</div>`;
-  } else {
-    answerControl = `<label class="field bank-typed-answer"><span>${question.type === 'numerical' ? 'Your numerical answer' : 'Your answer'}</span><input id="bank-typed-answer" type="${question.type === 'numerical' ? 'number' : 'text'}" ${question.type === 'numerical' ? 'step="any"' : 'maxlength="160"'} value="${escapeHTML(response ?? '')}" autocomplete="off"></label>`;
-  }
-  const answeredCount = quizSession.responses.filter(bankResponseComplete).length;
-  const unansweredCount = quizSession.questions.length - answeredCount;
-  return `<div class="quiz-shell">
-    <div class="quiz-topline"><button class="text-button" type="button" data-quiz-exit>← Exit quiz</button><span class="quiz-category-label">${escapeHTML(activeQuiz.title)} · ${quizSession.mode === 'assessment' ? 'Assessment' : 'Practice'}</span><span class="timer-pill ${quizSession.remaining <= 15 && quizSession.timerEnabled ? 'urgent' : ''}" id="quiz-timer">${icons.clock}<span>${quizSession.timerEnabled ? formatTimer(quizSession.remaining) : 'Untimed'}</span></span></div>
-    <div class="quiz-settings" style="margin-bottom:12px"><span style="color:var(--muted);font-size:.78rem">Feedback cues</span><label class="switch-label quiz-voice-toggle" style="display:inline-flex;align-items:center;gap:7px;margin-left:auto;color:var(--muted);font-size:.72rem;cursor:pointer"><input type="checkbox" id="voice-toggle" ${state.settings.voiceFeedback && !state.settings.feedbackMuted ? 'checked' : ''}> Voice feedback</label></div>
-    <div class="quiz-progress-copy"><span>Question ${quizSession.current + 1} of ${quizSession.questions.length}</span><span>${answeredCount} answered · ${Math.round(progress)}% visited</span></div><div class="quiz-progress-track"><span style="width:${progress}%"></span></div>
-    ${quizQuestionNavigation('bank')}
-    <section class="question-card" aria-labelledby="question-title"><div class="question-number">QUESTION ${String(quizSession.current + 1).padStart(2, '0')} · ${escapeHTML(typeLabel.toUpperCase())} · ${escapeHTML(question.difficulty.toUpperCase())}</div><p class="question-instructions">${escapeHTML(question.instructions)}${question.type === 'multiple-answer' ? ' Select all that apply.' : ''}</p><h2 id="question-title">${escapeHTML(question.prompt)}</h2>
-       ${answerControl}
-       ${quizMascotMarkup({ answered: showFeedback, correct, explanation: question.explanation })}
-      <div class="answer-explanation ${showFeedback ? `visible ${correct ? '' : 'wrong'}` : ''}" id="bank-answer-explanation">${showFeedback ? `${correct ? 'That’s right! ' : 'Not quite. '}${escapeHTML(question.explanation)}` : ''}</div>
-      <div class="quiz-controls"><button type="button" class="secondary-button" data-bank-previous ${quizSession.current === 0 ? 'disabled' : ''}>Previous</button><button type="button" class="secondary-button" data-bank-review>${quizSession.review[quizSession.current] ? 'Remove review mark' : 'Mark for review'}</button>${quizSession.current < quizSession.questions.length - 1 ? `<button type="button" class="primary-button" data-bank-next>Next question ${icons.arrow}</button>` : `<button type="button" class="primary-button" data-bank-submit>Submit ${quizSession.mode === 'assessment' ? 'assessment' : 'practice'} ${icons.arrow}</button>`}</div>
-      ${quizSession.confirming ? `<div class="quiz-submit-confirm" role="alert"><strong>Submit this session?</strong><span>${unansweredCount ? `${unansweredCount} question${unansweredCount === 1 ? ' is' : 's are'} unanswered and will be scored as unanswered.` : 'You can review your answers before final submission.'}</span><button type="button" class="primary-button" data-confirm-bank-submit>Confirm submission</button><button type="button" class="text-button" data-cancel-bank-submit>Continue quiz</button></div>` : ''}
-    </section></div>`;
+  if (!question || !bankResponseComplete(response)) return;
+  if (!quizSession.recordedStats) quizSession.recordedStats = new Set();
+  quizSession.recordedStats.add(quizSession.current);
+  quizSession.loopQuestionStats = AtlasQuizEngine.recordQuestionStats(
+    quizSession.loopQuestionStats || state.questionStats,
+    [{ question, response, correct: AtlasQuestionBank.gradeAnswer(question, response), answered: true }]
+  );
 }
-function quizQuestionNavigation(kind = 'bank') {
-  const total = quizSession?.questions?.length || 0;
-  const current = quizSession?.current || 0;
-  const indices = new Set([0, total - 1]);
-  for (let index = Math.max(0, current - 2); index <= Math.min(total - 1, current + 2); index += 1) indices.add(index);
-  const ordered = [...indices].filter(index => index >= 0).sort((left, right) => left - right);
-  let previous = -1;
-  const controls = ordered.map(index => {
-    const gap = index - previous > 1 ? '<span class="question-navigation-gap" aria-hidden="true">…</span>' : '';
-    previous = index;
-    const answered = kind === 'bank' ? bankResponseComplete(quizSession.responses[index]) : quizSession.answers[index]?.correct !== undefined;
-    const review = Boolean(quizSession.review[index]);
-    return `${gap}<button type="button" class="${index === current ? 'current' : ''} ${answered ? 'answered' : ''} ${review ? 'marked-review' : ''}" data-${kind === 'bank' ? 'bank-goto' : 'quiz-goto'}="${index}" aria-label="Question ${index + 1}${answered ? ', answered' : ', unanswered'}${review ? ', marked for review' : ''}">${index + 1}${review ? ' ⚑' : ''}</button>`;
-  }).join('');
-  return `<nav class="question-navigation" aria-label="Question review navigation"><span class="question-navigation-label">Questions</span>${controls}</nav>`;
+function bankQuizPage() {
+  return AtlasQuizUI.bankQuestion({
+    activeQuiz,
+    session: quizSession,
+    settings: state.settings,
+    icons,
+    formatTimer,
+    responseComplete: bankResponseComplete
+  });
 }
 function quizPage() {
   if (!activeQuiz || !quizSession) return explorePage();
   if (quizSession.finished) return resultPage();
   if (quizSession.kind === 'bank') return bankQuizPage();
-  const question = quizSession.questions[quizSession.current];
-  const progress = (quizSession.current / quizSession.questions.length) * 100;
-  return `<div class="quiz-shell">
-    <div class="quiz-topline"><button class="text-button" type="button" data-page="explore">← Exit quiz</button><span class="quiz-category-label">${categoryFor(activeQuiz.category)?.emoji || ''} ${escapeHTML(activeQuiz.title)}</span><span class="timer-pill ${quizSession.remaining <= 15 && quizSession.timerEnabled ? 'urgent' : ''}" id="quiz-timer">${icons.clock}<span>${quizSession.timerEnabled ? formatTimer(quizSession.remaining) : 'Untimed'}</span></span></div>
-    <div class="quiz-settings"><span>Difficulty</span><select id="quiz-difficulty" aria-label="Quiz difficulty">${quizzes.filter(quiz => quiz.category === activeQuiz.category && (!quiz.premium || premiumQuizAccessAllowed(quiz))).map(quiz => `<option value="${quiz.id}" ${quiz.id === activeQuiz.id ? 'selected' : ''}>${quiz.difficulty}</option>`).join('')}</select><label class="switch-label" style="display:inline-flex;align-items:center;gap:7px;margin-left:auto;color:var(--muted);font-size:.72rem"><input type="checkbox" id="timer-toggle" ${quizSession.timerEnabled ? 'checked' : ''}> Timer</label><label class="switch-label quiz-voice-toggle" style="display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:.72rem;cursor:pointer"><input type="checkbox" id="voice-toggle" ${state.settings.voiceFeedback && !state.settings.feedbackMuted ? 'checked' : ''}> Voice</label></div>
-    <div class="quiz-progress-copy"><span>Question ${quizSession.current + 1} of ${quizSession.questions.length}</span><span>${Math.round(progress)}% complete</span></div><div class="quiz-progress-track"><span style="width:${progress}%"></span></div>
-    <section class="question-card" aria-labelledby="question-title"><div class="question-number">QUESTION ${String(quizSession.current + 1).padStart(2, '0')}</div><h2 id="question-title">${escapeHTML(question.prompt)}</h2>
-      <div class="answer-list">${question.options.map((option, index) => {
-        const answered = quizSession.selected !== null;
-        const correct = index === question.answer;
-        const selected = index === quizSession.selected;
-        let klass = '';
-        if (answered && correct) klass = 'correct';
-        else if (answered && selected) klass = 'incorrect';
-        return `<button type="button" class="answer-option ${klass}" data-answer="${index}" role="radio" aria-checked="${selected}" aria-pressed="${selected}" ${answered ? 'disabled' : ''}><span class="answer-key" aria-hidden="true">${String.fromCharCode(65 + index)}</span><span>${escapeHTML(option)}</span></button>`;
-       }).join('')}</div>
-       ${quizMascotMarkup({ answered: quizSession.selected !== null, correct: quizSession.selected === question.answer, explanation: question.explanation })}
-       <div class="answer-explanation ${quizSession.selected !== null ? `visible ${quizSession.selected === question.answer ? '' : 'wrong'}` : ''}" id="answer-explanation">${quizSession.selected === question.answer ? 'That’s right! ' : 'Not quite. '} ${escapeHTML(question.explanation)}</div>
-      <div class="quiz-controls"><button type="button" class="secondary-button" data-quiz-back ${quizSession.current === 0 ? 'disabled' : ''}>Previous</button><button type="button" class="secondary-button" data-ask-atlas-quiz>Ask Atlas AI ${icons.chat}</button><button type="button" class="primary-button" data-quiz-next ${quizSession.selected === null ? 'disabled' : ''}>${quizSession.current === quizSession.questions.length - 1 ? 'See results' : 'Next question'} ${icons.arrow}</button></div>
-    </section></div>`;
+  return AtlasQuizUI.standardQuestion({
+    activeQuiz,
+    session: quizSession,
+    settings: state.settings,
+    icons,
+    formatTimer,
+    categories,
+    quizzes,
+    premiumQuizAccessAllowed
+  });
 }
 function formatTimer(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -2088,51 +2183,23 @@ function startTimer() {
 }
 function resultPage() {
   if (!activeQuiz || !quizSession) return explorePage();
-  if (quizSession.kind === 'bank') return bankResultPage();
-  const correct = quizSession.answers.filter(answer => answer.correct).length;
-  const xpEarned = quizSession.xpEarned || 0;
-  const percentage = Math.round(correct / quizSession.questions.length * 100);
-  const incorrect = quizSession.answers.filter(answer => !answer.correct);
-  return `<div class="quiz-shell"><section class="result-card"><div class="result-icon">${percentage === 100 ? '💎' : percentage >= 60 ? '🎉' : '🌱'}</div><div class="eyebrow">SESSION COMPLETE</div><h2>${percentage === 100 ? 'A perfect round!' : percentage >= 60 ? 'Look at you go!' : 'Every try teaches you something.'}</h2><p>You finished ${escapeHTML(activeQuiz.title)}. Keep your curiosity moving.</p>
-    <div class="result-stats"><div><strong>${correct}/${quizSession.questions.length}</strong><span>Correct answers</span></div><div><strong>${percentage}%</strong><span>Score</span></div><div><strong>+${xpEarned}</strong><span>XP earned</span></div></div>
-    <div class="result-actions"><button type="button" class="primary-button" data-retry-quiz>Try again ${icons.arrow}</button><button type="button" class="secondary-button" data-page="explore">Explore more</button>${incorrect.length ? '<button type="button" class="secondary-button" data-review-answers>Review missed questions</button>' : ''}</div>
-    ${incorrect.length ? `<div class="review-list" id="review-list" hidden>${incorrect.map(answer => `<div class="review-item"><strong>${escapeHTML(answer.prompt)}</strong><span>Your answer: ${escapeHTML(answer.options[answer.selected] ?? 'No answer')}</span><span class="correct-answer">Correct answer: ${escapeHTML(answer.options[answer.answer])}</span><span>${escapeHTML(answer.explanation)}</span></div>`).join('')}</div>` : ''}
-  </section></div>`;
-}
-function bankResultPage() {
-  const answers = quizSession.answers || [];
-  const correct = answers.filter(answer => answer?.correct).length;
-  const incorrect = answers.filter(answer => answer && bankResponseComplete(answer.response) && !answer.correct);
-  const unanswered = answers.filter(answer => !answer || !bankResponseComplete(answer.response));
-  const percentage = Math.round(correct / Math.max(1, quizSession.questions.length) * 100);
-  const xpEarned = quizSession.xpEarned || 0;
-  const topicGroups = new Map();
-  answers.forEach(answer => {
-    if (!answer?.question) return;
-    const key = `${answer.question.subjectId}|${answer.question.topicId}`;
-    if (!topicGroups.has(key)) topicGroups.set(key, { name: `${educationItemName(answer.question.subjectId)} · ${educationItemName(answer.question.topicId)}`, correct: 0, total: 0 });
-    const group = topicGroups.get(key);
-    group.total += 1;
-    if (answer.correct) group.correct += 1;
-  });
-  return `<div class="quiz-shell"><section class="result-card"><div class="result-icon">${percentage === 100 ? '💎' : percentage >= 60 ? '🎉' : '🌱'}</div><div class="eyebrow">${quizSession.mode === 'assessment' ? 'ASSESSMENT COMPLETE' : 'PRACTICE COMPLETE'}</div><h2>${percentage === 100 ? 'A perfect round!' : percentage >= 60 ? 'Look at you go!' : 'Every try teaches you something.'}</h2><p>You finished ${escapeHTML(activeQuiz.title)}. ${quizSession.mode === 'assessment' ? 'Review your submitted answers and explanations below.' : 'Keep practising to build confidence.'}</p>
-    <div class="result-stats"><div><strong>${correct}/${quizSession.questions.length}</strong><span>Correct answers</span></div><div><strong>${percentage}%</strong><span>Score</span></div><div><strong>+${xpEarned}</strong><span>XP earned</span></div></div>
-    <div class="result-answer-counts"><span class="result-correct">${correct} correct</span><span class="result-incorrect">${incorrect.length} incorrect</span><span>${unanswered.length} unanswered</span></div>
-    <section class="topic-performance"><h3>Topic performance</h3>${[...topicGroups.values()].map(item => `<div class="topic-performance-row"><span>${escapeHTML(item.name)}</span><strong>${item.correct}/${item.total} · ${Math.round(item.correct / item.total * 100)}%</strong></div>`).join('')}</section>
-    <div class="result-actions"><button type="button" class="primary-button" data-page="quiz-builder">Build another quiz ${icons.arrow}</button><button type="button" class="secondary-button" data-page="learn">Browse learning</button><button type="button" class="secondary-button" data-bank-review-answers>Hide answer review</button></div>
-    <div class="review-list" id="bank-review-list">${answers.map((answer, index) => {
-      const question = answer?.question || quizSession.questions[index];
-      const isUnanswered = !answer || !bankResponseComplete(answer.response);
-      return `<article class="review-item ${isUnanswered ? 'review-unanswered' : answer.correct ? 'review-correct' : 'review-incorrect'}"><strong>${index + 1}. ${escapeHTML(question.prompt)}</strong><span>Your answer: ${escapeHTML(bankAnswerText(question, answer?.response))}</span><span class="correct-answer">Correct answer: ${escapeHTML(bankCorrectAnswerText(question))}</span><span>${escapeHTML(question.explanation)}</span></article>`;
-    }).join('')}</div>
-  </section></div>`;
+  const options = {
+    activeQuiz,
+    session: quizSession,
+    icons,
+    educationItemName,
+    responseComplete: bankResponseComplete
+  };
+  return quizSession.kind === 'bank'
+    ? AtlasQuizUI.bankResult(options)
+    : AtlasQuizUI.standardResult(options);
 }
 function educationItemName(id) {
   const subject = AtlasEducation.subjects.find(item => item.id === id) ||
     AtlasEducation.university.flatMap(faculty => faculty.programmes).flatMap(programme => programme.units).find(item => item.id === id);
   if (subject) return subject.name;
   const topic = [...AtlasEducation.subjects, ...AtlasEducation.university.flatMap(faculty => faculty.programmes).flatMap(programme => programme.units)].flatMap(item => item.topics).find(item => item.id === id);
-  return topic?.name || id;
+  return topic?.name || categories.find(item => item.id === id)?.name || quizzes.find(item => item.id === id)?.title || id;
 }
 function answerQuestion(index) {
   if (!quizSession || quizSession.selected !== null) return;
@@ -2174,13 +2241,6 @@ function announceQuizFeedback(correct) {
     console.warn('Spoken quiz feedback is unavailable in this browser.', error);
   }
 }
-function quizMascotMarkup({ answered, correct, explanation = '' }) {
-  const mood = answered ? (correct ? 'correct' : 'thinking') : 'idle';
-  const message = answered ? (correct ? 'Excellent work!' : "Let's learn this together!") : 'Ready when you are.';
-  const detail = answered && !correct ? String(explanation).slice(0, 150) : answered ? 'You spotted the key idea.' : 'Take your time and choose the answer that fits best.';
-  const mouth = correct && answered ? 'M29 43c4 5 10 5 14 0' : answered ? 'M30 46c4-2 8-2 12 0' : 'M30 44c4 2 8 2 12 0';
-  return `<aside class="quiz-mascot ${mood}" role="status" aria-live="polite"><div class="mascot-avatar" aria-hidden="true"><svg viewBox="0 0 72 72"><path class="mascot-body" d="M18 47c0-14 7-25 18-25s18 11 18 25v9H18z"/><path class="mascot-antenna" d="M36 22V12m0 0-5 4m5-4 5 4"/><circle class="mascot-eye left" cx="29" cy="36" r="2.5"/><circle class="mascot-eye right" cx="43" cy="36" r="2.5"/><path class="mascot-mouth" d="${mouth}"/><path class="mascot-cheek" d="M23 42h3m20 0h3"/></svg></div><div class="mascot-copy"><strong>${message}</strong><span>${escapeHTML(detail)}</span></div></aside>`;
-}
 function playFeedback(correct) {
   try {
     const audio = new AudioContext();
@@ -2218,10 +2278,22 @@ function finishQuiz(force = false) {
   }
   const earnedBefore = new Set(achievements().filter(item => item.earned).map(item => item.id));
   if (quizSession.kind === 'bank') {
+    if (quizSession.unlimited) {
+      recordEndlessAnswer();
+      state.questionStats = quizSession.loopQuestionStats || state.questionStats;
+    }
     quizSession.answers = quizSession.questions.map((question, index) => {
       const response = quizSession.responses[index] ?? null;
       return { question, response, correct: AtlasQuestionBank.gradeAnswer(question, response) };
     });
+    if (!quizSession.unlimited) {
+      state.questionStats = AtlasQuizEngine.recordQuestionStats(state.questionStats, quizSession.answers.map(answer => ({
+        question: answer.question,
+        response: answer.response,
+        correct: answer.correct,
+        answered: bankResponseComplete(answer.response)
+      })));
+    }
   }
   quizSession.finished = true;
   if (timerId) window.clearInterval(timerId);
@@ -2481,8 +2553,8 @@ function settingsPage() {
     <div class="settings-layout">
       ${educationPreferenceForm()}
       <section class="settings-card"><div class="settings-card-head"><span class="settings-card-icon">${icons.explore}</span><div><h3>Appearance</h3><p>Choose a comfortable look for every session.</p></div></div>
-        <div class="setting-row"><div><strong>Color theme</strong><p>Switch between a light and dark workspace.</p></div><select id="setting-theme" aria-label="Color theme"><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Light</option><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Dark</option></select></div>
-        <div class="setting-row"><div><strong>Font family</strong><p>Choose the reading style you like best.</p></div><select id="setting-font" aria-label="Font family">${['DM Sans','Inter','Poppins','Montserrat','Outfit','Roboto','Space Grotesk','Nunito','Nunito Sans'].map(font => `<option ${state.settings.font === font ? 'selected' : ''}>${font}</option>`).join('')}</select></div>
+        <div class="setting-row"><div><strong>Color theme</strong><p>Follow your device, or choose a theme for Atlas Learn.</p></div><select id="setting-theme" aria-label="Color theme"><option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>Use device setting</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Light</option><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Dark</option></select></div>
+        <div class="setting-row"><div><strong>Typeface</strong><p>System UI keeps the same familiar, fast-loading font across the app.</p></div><span class="setting-value">System UI</span></div>
         <div class="setting-row"><div><strong>Interface text size</strong><p>Fine-tune text size to your preference.</p></div><div class="font-size-control"><input type="range" id="setting-font-size" min="14" max="18" value="${state.settings.fontSize}" aria-label="Interface text size"><span class="font-size-value" id="font-size-value">${state.settings.fontSize}px</span></div></div>
       </section>
       <section class="settings-card"><div class="settings-card-head"><span class="settings-card-icon">${icons.settings}</span><div><h3>Learning preferences</h3><p>Adjust helpful cues and motion in the interface.</p></div></div>
@@ -2530,12 +2602,20 @@ function navigate(page) {
   if (page === 'quiz' && quizSession && !quizSession.finished && quizSession.timerEnabled) startTimer();
   if (!reducedMotionQuery.matches && document.activeElement?.closest?.('.sidebar')) main.focus({ preventScroll: true });
 }
+function prefersReducedMotion() {
+  return state.settings.reducedMotion || reducedMotionQuery.matches;
+}
 function applyPreferences() {
-  document.documentElement.classList.toggle('theme-dark', state.settings.theme === 'dark');
-  document.documentElement.style.setProperty('--font', `'${state.settings.font}', sans-serif`);
+  const darkTheme = state.settings.theme === 'dark' ||
+    (state.settings.theme === 'system' && systemThemeQuery.matches);
+  const reduceMotion = prefersReducedMotion();
+  document.documentElement.classList.toggle('theme-dark', darkTheme);
+  document.documentElement.classList.toggle('theme-light', !darkTheme);
   document.documentElement.style.setProperty('--base-size', `${state.settings.fontSize}px`);
-  document.documentElement.style.scrollBehavior = state.settings.reducedMotion ? 'auto' : 'smooth';
-  document.documentElement.classList.toggle('reduce-motion', state.settings.reducedMotion);
+  document.documentElement.style.scrollBehavior = reduceMotion ? 'auto' : 'smooth';
+  document.documentElement.classList.toggle('reduce-motion', reduceMotion);
+  const themeColor = document.querySelector('meta[name="theme-color"]');
+  if (themeColor) themeColor.content = darkTheme ? '#020617' : '#f4f7fb';
 }
 function render() {
   applyPreferences();
@@ -3287,7 +3367,6 @@ function bindPageInteractions() {
   const search = document.getElementById('quiz-search');
   if (search) search.addEventListener('input', event => { searchQuery = event.target.value; const position = search.selectionStart; render(); const next = document.getElementById('quiz-search'); next.focus(); next.setSelectionRange(position, position); });
   document.getElementById('setting-theme')?.addEventListener('change', event => { state.settings.theme = event.target.value; persist(); render(); showToast('Theme preference saved.', 'success'); });
-  document.getElementById('setting-font')?.addEventListener('change', event => { state.settings.font = event.target.value; persist(); render(); });
   document.getElementById('setting-font-size')?.addEventListener('input', event => { state.settings.fontSize = Number(event.target.value); persist(); applyPreferences(); document.getElementById('font-size-value').textContent = `${state.settings.fontSize}px`; });
   document.getElementById('leaderboard-category')?.addEventListener('change', event => { leaderboardCategory = event.target.value; render(); });
   document.querySelectorAll('[data-setting-toggle]').forEach(button => button.addEventListener('click', () => {
@@ -3336,9 +3415,37 @@ function bindPageInteractions() {
     render();
   });
   document.querySelector('[data-bank-next]')?.addEventListener('click', () => {
-    if (!quizSession || quizSession.current >= quizSession.questions.length - 1) return;
+    if (!quizSession || quizSession.finished) return;
+    if (quizSession.unlimited) {
+      if (!bankResponseComplete(quizSession.responses[quizSession.current])) return;
+      recordEndlessAnswer();
+      const next = AtlasQuizEngine.nextEndlessQuestion(
+        quizSession.loopPool,
+        quizSession.loopQuestionStats || state.questionStats,
+        quizSession.loopState
+      );
+      if (!next.question) {
+        showToast('No more questions are available in this practice bank.', 'warning');
+        return;
+      }
+      quizSession.loopState = next.state;
+      quizSession.current += 1;
+      quizSession.questions.push(next.question);
+      quizSession.responses.push(null);
+      quizSession.confirming = false;
+      render();
+      return;
+    }
+    if (quizSession.current >= quizSession.questions.length - 1) return;
     quizSession.current += 1;
     quizSession.confirming = false;
+    render();
+  });
+  document.querySelector('[data-end-unlimited]')?.addEventListener('click', () => finishQuiz(true));
+  document.querySelector('[data-dismiss-quiz-hints]')?.addEventListener('click', () => {
+    state.settings.quizHintsDismissed = true;
+    if (quizSession) quizSession.showHints = false;
+    persist();
     render();
   });
   document.querySelector('[data-bank-review]')?.addEventListener('click', () => {
@@ -3356,7 +3463,8 @@ function bindPageInteractions() {
     render();
   });
   document.querySelector('[data-quiz-exit]')?.addEventListener('click', () => {
-    const returnPage = quizSession?.savedAttemptId ? 'profile' : 'quiz-builder';
+    const returnPage = quizSession?.savedAttemptId ? 'profile' :
+      (quizSession?.unlimited || ['quick-10', 'retry-mistakes'].includes(activeQuiz?.id) ? 'explore' : 'quiz-builder');
     if (quizSession?.kind === 'bank' && !quizSession.finished && (quizSession.answers.some(Boolean) || quizSession.responses.some(bankResponseComplete))) {
       if (window.confirm('Exit this quiz? Your current answers will not be scored or saved.')) navigate(returnPage);
       return;
@@ -3402,14 +3510,16 @@ function bindPageInteractions() {
   });
   document.getElementById('quiz-difficulty')?.addEventListener('change', event => startQuiz(event.target.value));
   document.querySelector('[data-retry-quiz]')?.addEventListener('click', () => startQuiz(activeQuiz.id));
+  document.querySelector('[data-retry-mistakes]')?.addEventListener('click', startMistakeRetry);
+  document.querySelector('[data-share-quiz-result]')?.addEventListener('click', shareQuizResult);
   document.querySelector('[data-review-answers]')?.addEventListener('click', () => {
     const review = document.getElementById('review-list');
     review.hidden = !review.hidden;
-    if (!review.hidden) review.scrollIntoView({ behavior: state.settings.reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
+    if (!review.hidden) review.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
   });
   document.querySelector('[data-clear-search]')?.addEventListener('click', () => { selectedCategory = 'all'; searchQuery = ''; render(); });
-  document.querySelector('[data-scroll-edit]')?.addEventListener('click', () => document.getElementById('profile-edit').scrollIntoView({ behavior: state.settings.reducedMotion ? 'auto' : 'smooth' }));
-  document.querySelector('[data-scroll-plans]')?.addEventListener('click', () => document.getElementById('membership-plans').scrollIntoView({ behavior: state.settings.reducedMotion ? 'auto' : 'smooth' }));
+  document.querySelector('[data-scroll-edit]')?.addEventListener('click', () => document.getElementById('profile-edit').scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' }));
+  document.querySelector('[data-scroll-plans]')?.addEventListener('click', () => document.getElementById('membership-plans').scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' }));
   document.querySelectorAll('.graduation-photo-frame img').forEach(image => image.addEventListener('error', () => {
     image.hidden = true;
     showToast('The graduation photo could not load. The Atlas Learn artwork is still available.', 'warning');
@@ -3725,6 +3835,14 @@ function formatAIDiscovery(data) {
 }
 
 document.addEventListener('click', async event => {
+  if (event.target.closest('[data-start-quick10]')) {
+    startQuickTen();
+    return;
+  }
+  if (event.target.closest('[data-start-endless]')) {
+    startEndlessPractice();
+    return;
+  }
   const membershipFeatureButton = event.target.closest('[data-membership-feature]');
   if (membershipFeatureButton) {
     openMembershipGate(membershipFeatureButton.dataset.membershipFeature);
@@ -3789,7 +3907,7 @@ document.addEventListener('click', async event => {
     }
     demoCheckoutOpen = true;
     render();
-    document.querySelector('.demo-checkout')?.scrollIntoView({ behavior: state.settings.reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
+    document.querySelector('.demo-checkout')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
     return;
   }
   if (event.target.closest('[data-cancel-demo]')) {
@@ -3817,7 +3935,7 @@ document.addEventListener('click', async event => {
     }
     certificatePreviewId = certificate.id;
     render();
-    document.querySelector('.certificate-preview-section')?.scrollIntoView({ behavior: state.settings.reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    document.querySelector('.certificate-preview-section')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
     showToast('Certificate preview created from your earned Perfect Score.', 'success');
     return;
   }
@@ -3838,7 +3956,7 @@ document.addEventListener('click', async event => {
     }
     certificatePreviewId = certificate.id;
     render();
-    document.querySelector('.certificate-preview-section')?.scrollIntoView({ behavior: state.settings.reducedMotion ? 'auto' : 'smooth', block: 'start' });
+    document.querySelector('.certificate-preview-section')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' });
     return;
   }
   if (event.target.closest('[data-close-certificate-preview]')) {
@@ -3938,6 +4056,38 @@ document.addEventListener('click', async event => {
 });
 
 document.addEventListener('keydown', event => {
+  if (activeQuiz && quizSession && !quizSession.finished && !membershipGate) {
+    const target = event.target;
+    const isEditing = target instanceof HTMLElement &&
+      (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+    if (!isEditing && /^[1-4]$/.test(event.key)) {
+      const optionIndex = Number(event.key) - 1;
+      if (quizSession.kind === 'bank') {
+        const question = quizSession.questions[quizSession.current];
+        const option = question?.options?.[optionIndex];
+        if (option !== undefined) {
+          const button = [...document.querySelectorAll('[data-bank-option]')]
+            .find(item => item.dataset.bankOption === option);
+          if (button && (!bankResponseComplete(quizSession.responses[quizSession.current]) || question.type === 'multiple-answer')) {
+            event.preventDefault();
+            button.click();
+          }
+        }
+      } else {
+        const button = document.querySelector(`[data-answer="${optionIndex}"]`);
+        if (button && !button.disabled) {
+          event.preventDefault();
+          button.click();
+        }
+      }
+    } else if (!isEditing && event.key === 'Enter') {
+      const next = document.querySelector('[data-bank-next]:not(:disabled), [data-bank-submit], [data-quiz-next]:not(:disabled)');
+      if (next) {
+        event.preventDefault();
+        next.click();
+      }
+    }
+  }
   if (!membershipGate) return;
   const root = document.getElementById('membership-gate-root');
   if (event.key === 'Escape') {
@@ -3989,12 +4139,18 @@ function renderFromLocation() {
 }
 window.addEventListener('hashchange', renderFromLocation);
 reducedMotionQuery.addEventListener?.('change', applyPreferences);
+const updateSystemTheme = () => {
+  if (state.settings.theme === 'system') applyPreferences();
+};
+if (systemThemeQuery.addEventListener) systemThemeQuery.addEventListener('change', updateSystemTheme);
+else systemThemeQuery.addListener?.(updateSystemTheme);
 
 if (state.stats.lastActiveDate && state.stats.lastActiveDate !== todayKey() && state.stats.lastActiveDate !== todayKey(new Date(Date.now() - 86400000))) {
   state.stats.streak = 0;
   persist();
 }
 render();
+window.dispatchEvent(new Event('atlas:ready'));
 if (location.hash) renderFromLocation();
 if (window.AtlasCloud?.isConfigured?.()) {
   const syncUserSession = (user) => {
