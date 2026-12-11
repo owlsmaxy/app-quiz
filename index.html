@@ -12,8 +12,17 @@
   <script defer src="loading-state.js"></script>
   <!-- Public Supabase configuration only. Never put service-role or provider secrets here. -->
   <script defer src="supabase-config.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.56.0"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js"></script>
+  <script defer id="supabase-sdk" src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.56.0" onload="this.dataset.loaded='true'"></script>
+  <script defer id="dompurify-sdk" src="https://cdn.jsdelivr.net/npm/dompurify@3.2.6/dist/purify.min.js" onload="this.dataset.loaded='true'"></script>
+  <script>
+    // A stalled third-party CDN must never prevent the local learning app from starting.
+    window.setTimeout(() => {
+      ['supabase-sdk', 'dompurify-sdk'].forEach(id => {
+        const script = document.getElementById(id);
+        if (script && !script.dataset.loaded) script.remove();
+      });
+    }, 7000);
+  </script>
   <script defer src="education-data.js"></script>
   <script defer src="question-bank.js"></script>
   <script defer src="question-content.js"></script>
