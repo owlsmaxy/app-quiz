@@ -4358,15 +4358,36 @@ function subjectCard(subject, discipline) {
 
 function exploreSubjectsPage() {
   if (activeSubjectId) return subjectLibraryPage();
+  const educationLevel = state.profile.education?.levelId || '';
+  const levelGroups = {
+    'pre-primary': ['pp1', 'pp2'],
+    primary: ['primary'],
+    secondary: ['junior-secondary', 'senior-secondary', '8-4-4'],
+    university: ['undergraduate', 'postgraduate', 'doctoral']
+  };
+  const allowedLevels = levelGroups[educationLevel] || null;
+  const categoryLabels = {
+    'pre-primary': 'Pre-primary education',
+    primary: 'Primary education',
+    secondary: 'Secondary education',
+    university: 'University education'
+  };
   const catalogue = SubjectCatalogue.allDisciplines();
   const query = subjectSearchQuery.trim().toLocaleLowerCase();
-  const filtered = catalogue.filter(discipline => subjectCatalogueLevel === 'all' || discipline.level === subjectCatalogueLevel).filter(discipline => {
+  const filtered = catalogue.filter(discipline =>
+    (!allowedLevels || allowedLevels.includes(discipline.level)) &&
+    (subjectCatalogueLevel === 'all' || discipline.level === subjectCatalogueLevel)
+  ).filter(discipline => {
     if (!query) return true;
     return `${discipline.name} ${discipline.description} ${(discipline.subjects || []).map(subject => `${subject.name} ${subject.description}`).join(' ')}`.toLocaleLowerCase().includes(query);
   });
-  return `${pageHeading('DISCOVER EVERY SUBJECT', 'Explore subjects', 'Browse the global catalogue across every education level, from PP1 to postgraduate and independent study.', '<div class="heading-actions"><button type="button" class="secondary-button" data-page="search">Universal search</button></div>')}
+  const categoryNotice = educationLevel
+    ? `<div class="textbook-category-notice"><span class="eyebrow">YOUR SETTINGS · ${escapeHTML(categoryLabels[educationLevel] || 'Selected education level')}</span><strong>Showing subjects for your selected education category</strong><p>Change your education level in Settings to browse a different curriculum.</p><button type="button" class="text-button" data-page="settings">Open education settings →</button></div>`
+    : '<div class="textbook-category-notice"><strong>Choose your education category</strong><p>Set Pre-primary, Primary, Secondary or University in Settings. Until then, the catalogue shows all available levels.</p><button type="button" class="text-button" data-page="settings">Choose in Settings →</button></div>';
+  return `${pageHeading('YOUR TEXTBOOK LIBRARY', 'Explore subjects', educationLevel ? `A structured textbook library for ${categoryLabels[educationLevel] || 'your selected level'}.` : 'Browse the available textbook catalogue and choose your education level in Settings.', '<div class="heading-actions"><button type="button" class="secondary-button" data-page="search">Universal search</button></div>')}
+    ${categoryNotice}
     <label class="search-box" data-label="Search subjects">${icons.search}<input id="subject-search" type="search" value="${escapeHTML(subjectSearchQuery)}" placeholder="Search subjects and disciplines..." aria-label="Search subjects"></label>
-    <div class="filter-bar"><button class="filter-chip ${subjectCatalogueLevel === 'all' ? 'active' : ''}" data-level-filter="all">All levels</button>${SubjectCatalogue.defaultLevelOrder.map(levelId => `<button class="filter-chip ${subjectCatalogueLevel === levelId ? 'active' : ''}" data-level-filter="${escapeHTML(levelId)}">${SubjectCatalogue.levelIcon[levelId] || '✦'} ${SubjectCatalogue.levelLabels[levelId] || levelId}</button>`).join('')}</div>
+    <div class="filter-bar"><button class="filter-chip ${subjectCatalogueLevel === 'all' ? 'active' : ''}" data-level-filter="all">All levels in this category</button>${(allowedLevels || SubjectCatalogue.defaultLevelOrder).map(levelId => `<button class="filter-chip ${subjectCatalogueLevel === levelId ? 'active' : ''}" data-level-filter="${escapeHTML(levelId)}">${SubjectCatalogue.levelIcon[levelId] || '✦'} ${SubjectCatalogue.levelLabels[levelId] || levelId}</button>`).join('')}</div>
     <div class="discipline-grid">${filtered.map(discipline => {
       const subjects = discipline.subjects || [];
       const visibleSubjects = query ? subjects.filter(s => `${s.name} ${s.description} ${(s.specializations || []).map(sp => `${sp.name} ${sp.description}`).join(' ')}`.toLocaleLowerCase().includes(query)) : subjects;
@@ -4383,40 +4404,43 @@ function subjectLibraryPage() {
   }
   const references = AtlasLearningLibrary.referencesFor(subject);
   const query = subjectLibraryQuery.trim().toLocaleLowerCase();
-  const groups = (subject.specializations || []).map(specialization => ({
-    ...specialization,
-    courses: (specialization.courses || []).map(course => ({
+  const groups = (subject.specializations || []).map((area, areaIndex) => ({
+    ...area,
+    chapterOffset: (subject.specializations || []).slice(0, areaIndex).reduce((n, item) => n + (item.courses || []).length, 0),
+    courses: (area.courses || []).map((course, courseIndex) => ({
       ...course,
+      chapterNumber: (subject.specializations || []).slice(0, areaIndex).reduce((n, item) => n + (item.courses || []).length, 0) + courseIndex + 1,
       topics: (course.subtopics || []).filter(topic => !query || `${topic.name} ${topic.description} ${(topic.lessons || []).map(lesson => `${lesson.title} ${lesson.content}`).join(' ')}`.toLocaleLowerCase().includes(query))
     })).filter(course => course.topics.length)
-  })).filter(specialization => specialization.courses.length);
-  const totalUnits = (subject.specializations || []).reduce((sum, area) => sum + (area.courses || []).length, 0);
-  const totalTopics = (subject.specializations || []).reduce((sum, area) => sum + (area.courses || []).reduce((unitSum, unit) => unitSum + (unit.subtopics || []).length, 0), 0);
-  const totalLessons = (subject.specializations || []).reduce((sum, area) => sum + (area.courses || []).reduce((unitSum, unit) => unitSum + (unit.subtopics || []).reduce((topicSum, topic) => topicSum + (topic.lessons || []).length, 0), 0), 0);
+  })).filter(area => area.courses.length);
+  const allCourses = (subject.specializations || []).flatMap(area => area.courses || []);
+  const totalTopics = allCourses.reduce((sum, course) => sum + (course.subtopics || []).length, 0);
+  const totalLessons = allCourses.reduce((sum, course) => sum + (course.subtopics || []).reduce((n, topic) => n + (topic.lessons || []).length, 0), 0);
   const bookmarked = SubjectCatalogue.isBookmarked(subject.id, 'subject');
-  return `${pageHeading('SUBJECT LEARNING PATH', subject.name, `${SubjectCatalogue.levelLabels[subject.level] || subject.level} · ${subject.description}`, '<button type="button" class="secondary-button" data-back-to-subjects>← All subjects</button>')}
-    <section class="structured-subject-hero">
+  return `${pageHeading('TEXTBOOK · TABLE OF CONTENTS', subject.name, `${SubjectCatalogue.levelLabels[subject.level] || subject.level} · ${subject.description}`, '<button type="button" class="secondary-button" data-back-to-subjects>← All subjects</button>')}
+    <section class="textbook-subject-hero">
       <span class="structured-subject-icon">${subject.icon || '✦'}</span>
-      <div class="structured-subject-copy"><span class="eyebrow">YOUR LEARNING PATHWAY</span><h2>${escapeHTML(subject.name)}</h2><p>Work through the learning areas, units and topics in order. Open any topic to access its available study notes and practice.</p>
-        <div class="structured-subject-stats"><span><strong>${totalUnits}</strong> units</span><span><strong>${totalTopics}</strong> topics</span><span><strong>${totalLessons}</strong> study notes</span></div>
+      <div class="structured-subject-copy"><span class="eyebrow">DIGITAL TEXTBOOK</span><h2>${escapeHTML(subject.name)}</h2><p>Choose a chapter, then open a section to read its notes, key ideas and available practice.</p>
+        <div class="structured-subject-stats"><span><strong>${allCourses.length}</strong> chapters</span><span><strong>${totalTopics}</strong> sections</span><span><strong>${totalLessons}</strong> notes</span></div>
       </div>
       <button type="button" class="secondary-button" data-toggle-bookmark-subject>${bookmarked ? 'Unsave subject' : 'Save subject'} ${icons.book}</button>
     </section>
-    <div class="structured-library-layout">
-      <main class="structured-library-main">
-        <label class="search-box library-search" data-label="Search topics and lessons">${icons.search}<input id="subject-library-search" type="search" value="${escapeHTML(subjectLibraryQuery)}" placeholder="Search units, topics and lessons..." aria-label="Search units, topics and lessons"></label>
-        ${groups.length ? groups.map((specialization, areaIndex) => `<section class="structured-learning-area">
-          <header class="structured-area-heading"><span class="structured-area-number">${String(areaIndex + 1).padStart(2, '0')}</span><div><span class="eyebrow">LEARNING AREA</span><h2>${escapeHTML(specialization.name)}</h2><p>${escapeHTML(specialization.description || '')}</p></div><span class="structured-area-count">${specialization.courses.length} units</span></header>
-          <div class="structured-unit-list">${specialization.courses.map((course, unitIndex) => `<details class="structured-unit" ${areaIndex === 0 && unitIndex === 0 ? 'open' : ''}>
-            <summary><span class="structured-unit-index">${String(unitIndex + 1).padStart(2, '0')}</span><span class="structured-unit-copy"><strong>${escapeHTML(course.name)}</strong><small>${escapeHTML(course.description || '')}</small></span><span class="structured-unit-meta">${course.subtopics?.length || 0} topics</span><span class="structured-unit-chevron" aria-hidden="true">›</span></summary>
-            <div class="structured-topic-list">${course.topics.map((topic, topicIndex) => `<button type="button" class="structured-topic-row" data-open-topic="${escapeHTML(topic.id)}" data-subject-id="${escapeHTML(subject.id)}">
-              <span class="structured-topic-marker">${String(topicIndex + 1).padStart(2, '0')}</span><span class="structured-topic-copy"><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description || '')}</small><em>${topic.lessons?.length || 0} study note${topic.lessons?.length === 1 ? '' : 's'}${topic.practiceQuestions?.length ? ` · ${topic.practiceQuestions.length} practice questions` : ''}</em></span><span class="structured-topic-open" aria-hidden="true">Open topic →</span>
+    <div class="textbook-layout">
+      <main class="textbook-main">
+        <div class="textbook-toc-heading"><div><span class="eyebrow">CONTENTS</span><h2>Table of contents</h2><p>Chapters are grouped by learning area. Sections open their dedicated study page.</p></div><span class="textbook-total">${allCourses.length} chapters</span></div>
+        <label class="search-box library-search" data-label="Search textbook contents">${icons.search}<input id="subject-library-search" type="search" value="${escapeHTML(subjectLibraryQuery)}" placeholder="Search chapters and sections..." aria-label="Search chapters and sections"></label>
+        ${groups.length ? groups.map((area, areaIndex) => `<section class="textbook-part">
+          <header class="textbook-part-heading"><span class="textbook-part-number">PART ${String(areaIndex + 1).padStart(2, '0')}</span><div><h3>${escapeHTML(area.name)}</h3><p>${escapeHTML(area.description || '')}</p></div></header>
+          <div class="textbook-chapter-list">${area.courses.map(course => `<details class="textbook-chapter" ${course.chapterNumber === 1 ? 'open' : ''}>
+            <summary><span class="textbook-chapter-number">${String(course.chapterNumber).padStart(2, '0')}</span><span class="textbook-chapter-copy"><strong>Chapter ${course.chapterNumber}: ${escapeHTML(course.name)}</strong><small>${escapeHTML(course.description || '')}</small></span><span class="textbook-chapter-count">${course.subtopics?.length || 0} sections</span><span class="textbook-chevron" aria-hidden="true">⌄</span></summary>
+            <div class="textbook-section-list">${course.topics.map((topic, topicIndex) => `<button type="button" class="textbook-section-row" data-open-topic="${escapeHTML(topic.id)}" data-subject-id="${escapeHTML(subject.id)}">
+              <span class="textbook-section-number">${course.chapterNumber}.${topicIndex + 1}</span><span class="textbook-section-copy"><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description || '')}</small><em>${topic.lessons?.length || 0} note${topic.lessons?.length === 1 ? '' : 's'}${topic.practiceQuestions?.length ? ` · ${topic.practiceQuestions.length} practice questions` : ''}</em></span><span class="textbook-section-open" aria-hidden="true">Read →</span>
             </button>`).join('')}</div>
           </details>`).join('')}</div>
-        </section>`).join('') : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No matching topics</h3><p>Try a different search term.</p></div>'}
+        </section>`).join('') : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No matching sections</h3><p>Try another search term.</p></div>'}
       </main>
-      <aside class="structured-reference-rail"><div class="section-heading"><div><h2>Study references</h2><p>Source material for further learning.</p></div></div>
-        ${references.length ? references.map(reference => `<article class="library-reference-card"><span class="eyebrow">${escapeHTML(reference.publisher || 'SOURCE')}</span><strong>${escapeHTML(reference.title)}</strong><span>${escapeHTML(reference.author)}</span><small>${reference.year || 'Publication year not listed'}${reference.edition ? ` · ${escapeHTML(reference.edition)}` : ''}</small><a href="${escapeHTML(reference.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a></article>`).join('') : '<p class="structured-reference-empty">References will appear here when available for this subject.</p>'}
+      <aside class="textbook-reference-rail"><div class="section-heading"><div><h2>Further reading</h2><p>Additional source material for this subject.</p></div></div>
+        ${references.length ? references.map(reference => `<article class="library-reference-card"><span class="eyebrow">${escapeHTML(reference.publisher || 'SOURCE')}</span><strong>${escapeHTML(reference.title)}</strong><span>${escapeHTML(reference.author)}</span><small>${reference.year || 'Publication year not listed'}${reference.edition ? ` · ${escapeHTML(reference.edition)}` : ''}</small><a href="${escapeHTML(reference.url)}" target="_blank" rel="noopener noreferrer">Open reference ↗</a></article>`).join('') : '<p class="structured-reference-empty">References will appear here when available for this subject.</p>'}
       </aside>
     </div>`;
 }
@@ -4457,7 +4481,15 @@ function topicPage() {
   if (activeLessonId) {
     const lesson = SubjectCatalogue.getLesson(activeLessonId);
     if (lesson) return `${pageHeading('STUDY NOTE', lesson.title, `${escapeHTML(subject.name)} · ${escapeHTML(topic.name)}`, '<button type="button" class="secondary-button" data-back-to-topic>← Back to topic</button>')}
-      <article class="study-note-page"><div class="study-note-meta"><span class="eyebrow">ORIGINAL ATLAS LEARN NOTE</span><span>${topic.verified !== false ? 'Catalogue content' : 'Draft content'}</span></div><h2>${escapeHTML(lesson.title)}</h2><div class="study-note-body"><p>${escapeHTML(lesson.content)}</p></div><section class="study-note-next"><h3>Keep studying</h3><p>Return to the topic for its objectives, key terms, references and revision questions.</p><button type="button" class="primary-button" data-back-to-topic>Back to ${escapeHTML(topic.name)} ${icons.arrow}</button></section></article>`;
+      <article class="study-note-page textbook-reading-page">
+        <div class="study-note-meta"><span class="eyebrow">TEXTBOOK STUDY NOTE</span><span>${topic.verified !== false && lesson.verified !== false ? 'Catalogue content' : 'Draft content'}</span></div>
+        <div class="textbook-reading-heading"><span class="textbook-reading-kicker">${escapeHTML(topic.name)}</span><h2>${escapeHTML(lesson.title)}</h2><p>${escapeHTML(topic.description || '')}</p></div>
+        <div class="textbook-reading-content">
+          <section class="textbook-note-section"><span class="textbook-note-label">01 · CORE EXPLANATION</span><h3>Understanding the concept</h3><p>${escapeHTML(lesson.content)}</p></section>
+          <section class="textbook-note-section textbook-note-check"><span class="textbook-note-label">02 · STUDY CHECK</span><h3>Review as you read</h3><p>Identify the main idea in this note. Write down any unfamiliar term, then explain the concept in your own words.</p></section>
+        </div>
+        <section class="study-note-next"><h3>Continue learning</h3><p>Return to the section to review its other notes, key terms, references and available practice questions.</p><button type="button" class="primary-button" data-back-to-topic>Back to ${escapeHTML(topic.name)} ${icons.arrow}</button></section>
+      </article>`;
   }
   return `${pageHeading('EXPLORE TOPIC', topic.name, `${escapeHTML(subject.name)} · ${escapeHTML(SubjectCatalogue.levelLabels[subject.level] || subject.level)}`, headingActions)}
     <label class="search-box" data-label="Search study notes">${icons.search}<input id="topic-search" type="search" value="${escapeHTML(topicSearchQuery)}" placeholder="Search study notes..." aria-label="Search study notes"></label>
