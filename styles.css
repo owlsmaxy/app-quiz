@@ -1,15 +1,15 @@
 :root {
   color-scheme: dark;
-  --jet-900: #0B0B0D;
-  --jet-800: #141417;
-  --jet-700: #1C1C20;
-  --jet-600: #2E2F34;
-  --smoke-500: #9A9CA2;
-  --smoke-300: #D6D7DA;
-  --cherry-500: #D2042D;
-  --cherry-400: #E3203F;
-  --cherry-300: #FF5A74;
-  --cherry-soft: rgba(210, 4, 45, 0.14);
+  --jet-900: #071426;
+  --jet-800: #0D1D33;
+  --jet-700: #102440;
+  --jet-600: #24415F;
+  --smoke-500: #91A7C5;
+  --smoke-300: #EAF2FF;
+  --cherry-500: #1769E0;
+  --cherry-400: #258BFF;
+  --cherry-300: #00C8E8;
+  --cherry-soft: rgba(23, 105, 224, 0.16);
   --success: #2FBF71;
   --warning: #F2B33D;
   --danger: #FF5A74;
@@ -19,7 +19,7 @@
   --white: #FFFFFF;
   --light-bg: #F4F4F5;
   --light-secondary: #5B5D63;
-  --light-brand-text: #B0032A;
+  --light-brand-text: #1457B8;
   --light-success-text: #177A47;
   --light-warning-text: #805500;
   --light-danger-text: #B0032A;
@@ -6632,4 +6632,53 @@ button:not(.switch) {
   *::after {
     scroll-behavior: auto !important;
   }
+}
+
+/* Atlas Learn blue + cyan visual refresh: contrast and component consistency */
+.theme-dark h1,
+.theme-dark h2,
+.theme-dark h3,
+.theme-dark h4,
+.theme-dark .stat-copy strong,
+.theme-dark .section-heading h2,
+.theme-dark .subject-card h3,
+.theme-dark .topic-card h4,
+.theme-dark .quiz-card h3,
+.theme-dark .profile-info h2,
+.theme-dark .profile-stat strong,
+.theme-dark .form-card h3,
+.theme-dark .settings-card h3 {
+  color: var(--text) !important;
+}
+
+.theme-dark .ai-feature,
+.theme-dark .progress-stat,
+.theme-dark .progress-chart {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.theme-dark .ai-feature svg {
+  color: var(--cherry-300);
+}
+
+.theme-light .ai-feature,
+.theme-light .progress-stat,
+.theme-light .progress-chart {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.theme-light .ai-feature svg {
+  color: var(--brand-text);
+}
+
+.theme-light .primary-button,
+.theme-light .nav-item.active,
+.theme-light .brand-mark,
+.theme-light .user-avatar,
+.theme-light .top-avatar {
+  color: #FFFFFF;
 }
