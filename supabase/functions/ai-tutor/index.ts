@@ -1,13 +1,23 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.56.0';
 import { ProviderError, selectProvider } from './provider.ts';
 
-const origin = Deno.env.get('APP_ORIGIN') ?? '*';
-const headers = {
-  'Access-Control-Allow-Origin': origin,
+const allowedOrigins = (Deno.env.get('APP_ORIGIN') ?? '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter((value) => {
+    try {
+      const parsed = new URL(value);
+      return parsed.origin === value && (parsed.protocol === 'https:' || parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+    } catch {
+      return false;
+    }
+  });
+const corsHeaders = (origin: string | null) => ({
+  ...(origin && allowedOrigins.includes(origin) ? { 'Access-Control-Allow-Origin': origin } : {}),
+  'Vary': 'Origin',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-const json = (body: Record<string, unknown>, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
+});
 const text = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : '';
 const minuteRequests = new Map<string, number[]>();
 type Conversation = { id: string; title: string; subject: string | null; level: string };
@@ -18,7 +28,16 @@ function tutorPrompt(level: string, subject: string, topic: string, curriculum: 
 }
 
 Deno.serve(async (request) => {
-  if (request.method === 'OPTIONS') return new Response('ok', { headers });
+  const origin = request.headers.get('Origin');
+  const headers = corsHeaders(origin);
+  const json = (body: Record<string, unknown>, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
+  if (!allowedOrigins.length) return json({ error: 'APP_ORIGIN is not configured. Ask the administrator to set the allowed Atlas Learn origins.' }, 503);
+  if (request.method === 'OPTIONS') {
+    if (origin && !allowedOrigins.includes(origin)) return new Response('Origin not allowed.', { status: 403, headers });
+    return new Response('ok', { headers });
+  }
+  if (origin && !allowedOrigins.includes(origin)) return json({ error: 'This origin is not allowed to use Atlas AI.' }, 403);
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405);
   const authorization = request.headers.get('Authorization');
   if (!authorization?.startsWith('Bearer ')) return json({ error: 'Please sign in before using Atlas AI.' }, 401);

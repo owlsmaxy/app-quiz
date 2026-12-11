@@ -20,30 +20,47 @@ Useful API routes:
 - `GET /api/questions/:id`
 - `POST /api/quiz/grade` with `{ "questionId": "...", "answer": "..." }`
 
-The learning catalog and quiz routes use the repository's sample data. Supabase Auth and the AI Tutor's persistent history are opt-in infrastructure and are not applied automatically.
+The learning catalog and quiz routes use the repository's sample data. Apply the Supabase migrations below to enable Auth, account progress, and AI Tutor persistence.
 
 ## Secure AI Tutor setup
 
 The browser never receives an Anthropic key. AI requests go through `supabase/functions/ai-tutor/index.ts`, which verifies the Supabase session, enforces per-user minute and daily limits, loads the last 10 messages, streams Claude output, and saves both messages only after the answer is complete.
 
 1. Create a Supabase project and enable Email/password Auth.
-2. Apply `supabase/migrations/20261119000100_atlas_learn_initial_schema.sql` and then `supabase/migrations/20261119000200_ai_tutor_conversations.sql` in the SQL editor or with the Supabase CLI.
-3. Set Edge Function secrets: `supabase secrets set AI_PROVIDER=anthropic ANTHROPIC_API_KEY=... ANTHROPIC_MODEL=claude-haiku-4-5-20251001 AI_FREE_DAILY_LIMIT=20 AI_PREMIUM_DAILY_LIMIT=200 APP_ORIGIN=https://your-domain.example`.
-4. Deploy with `supabase functions deploy ai-tutor`.
-5. Add the public project URL and publishable key to `supabase-config.js`:
+2. Apply the migrations in order as listed in [supabase/README.md](supabase/README.md).
+3. Create the GitHub OAuth app:
+   1. On GitHub, open **profile picture → Settings → Developer settings → OAuth Apps → New OAuth App**.
+   2. Enter **Application name** `Atlas Learn`, **Homepage URL** `https://atlas-learn.onrender.com/`, and **Authorization callback URL** `https://kyiktlcgqlgsyysvfrti.supabase.co/auth/v1/callback`.
+   3. Select **Register application**. Copy its **Client ID**, select **Generate a new client secret**, and copy the secret. Keep the secret out of this repository.
+4. Connect GitHub in Supabase:
+   1. Open **Authentication → Sign In / Providers → GitHub** (some dashboard versions label this **Authentication → Providers → GitHub**).
+   2. Enable the provider, paste the GitHub **Client ID** and **Client secret**, then select **Save**.
+   3. Open **Authentication → URL Configuration**. Set **Site URL** to `https://atlas-learn.onrender.com/`.
+   4. Add all of these under **Redirect URLs**: `https://atlas-learn.onrender.com/**`, `http://localhost:8000/**`, and `http://127.0.0.1:8000/**`.
+   5. The GitHub OAuth app callback stays `https://kyiktlcgqlgsyysvfrti.supabase.co/auth/v1/callback` for both deployments; localhost and Render are Supabase redirect URLs, not GitHub callbacks.
+5. In Supabase, open **Authentication → Sign In / Providers → Google** and enable/configure Google if desired. Enable **Email** there as well; configure email confirmation and magic-link delivery in the Auth email settings.
+6. In the Render Dashboard, open the `atlas-learn` web service → **Environment**. Set `APP_ORIGIN` to `https://atlas-learn.onrender.com` and save/redeploy. Do not put an OAuth client secret, Supabase service-role key, or AI provider key in Render's browser-facing build or in this repository.
+7. Set the AI Edge Function origin allow-list as a Supabase Function secret. Use the actual Render URL and the two local origins, comma-separated, without `*`:
+
+```powershell
+supabase secrets set APP_ORIGIN="https://atlas-learn.onrender.com,http://localhost:8000,http://127.0.0.1:8000"
+```
+
+   This is separate from Render's `APP_ORIGIN`. If configuring AI, set its other secrets separately (for example `AI_PROVIDER`, `ANTHROPIC_API_KEY`, and `ANTHROPIC_MODEL`) and deploy with `supabase functions deploy ai-tutor`.
+8. Verify the public project URL and publishable key in `supabase-config.js` match **Project Settings → API**:
 
 ```html
 const projectUrl = 'https://YOUR_PROJECT.supabase.co';
 const projectPublishableKey = 'YOUR_PUBLISHABLE_KEY';
 ```
 
-Only the URL and publishable key belong in the browser. Never add `SUPABASE_SERVICE_ROLE_KEY` or `ANTHROPIC_API_KEY` to HTML, JavaScript, GitHub, or browser requests. The legacy Node `/api/ai` route is intentionally disabled.
+Only the URL and publishable key belong in browser code. OAuth client secrets belong in Supabase Auth provider settings; never add a service-role key, provider secret, or `ANTHROPIC_API_KEY` to HTML, JavaScript, GitHub, or browser requests. The legacy Node `/api/ai` route is intentionally disabled.
 
 If public configuration, Auth, the migrations, the function deployment, or the Anthropic secret is missing, the UI reports a configuration/authentication error; it does not claim live AI is working.
 
 ## Supabase foundation
 
-Review [supabase/README.md](supabase/README.md) and [docs/migration-and-recovery-plan.md](docs/migration-and-recovery-plan.md) before applying the migration. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` for browser-safe configuration only; keep `SUPABASE_SERVICE_ROLE_KEY` server-only. The migration stores passwords in Supabase Auth, enables RLS, protects user-owned rows, and prevents client-side subscription/achievement/certificate writes.
+Review [supabase/README.md](supabase/README.md) and [docs/migration-and-recovery-plan.md](docs/migration-and-recovery-plan.md) before applying migrations. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `supabase-config.js`; no service-role key is needed by the browser or account-sync flow. The Phase 2 migration enables owner-scoped RLS, validates merge data in Postgres, deduplicates retries, and protects client-reported scores from becoming verified rewards.
 
 The complete audit and staged rollout are recorded in [docs/audit-and-implementation-plan.md](docs/audit-and-implementation-plan.md).
 
@@ -69,7 +86,9 @@ The complete audit and staged rollout are recorded in [docs/audit-and-implementa
 
 ## Demo-mode limitations
 
-Without the manual Supabase configuration above, the profile remains a local demo profile. With Supabase configured, Auth accounts and AI Tutor conversations are persistent and protected by RLS; the existing quiz/demo data remains local until a separate reviewed migration/import is implemented.
+Guests keep progress on this device. After sign-in, Atlas Learn merges profile data, quiz history, question statistics, streak dates, and notification preferences to Supabase. Each merge is retry-safe; the guest copy is removed only after the server confirms the batches. Signed-in accounts keep an offline browser cache/outbox, with Supabase as the shared source of truth.
+
+Scores and streak dates submitted by the browser are marked unverified and are for learning history only. They must not be used to grant Plus access or authoritative streak rewards. Real entitlements still require a separately implemented trusted payment and verification flow.
 
 The leaderboard uses fictional sample learners and is not a live global ranking. Atlas Plus membership is a clearly labelled local demo: confirming a demo plan does not process or verify payment, create a real subscription, or securely authorize users. Demo membership dates and entitlements can be changed by anyone with access to the browser profile. Do not enter passwords or payment-card details. Free quiz limits and Premium prices are configured in `app.js`; changing browser storage or code is not secure enforcement.
 

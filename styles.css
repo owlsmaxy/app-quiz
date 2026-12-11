@@ -3237,6 +3237,10 @@ textarea:focus-visible {
     font-size: 14px;
   }
 
+  .sign-in-panel {
+    padding: 18px 14px;
+  }
+
   .content {
     padding: 20px 14px 36px;
   }
@@ -3880,9 +3884,44 @@ input[type="checkbox"]:disabled {
   font-size: .68rem;
 }
 
+.sign-in-panel {
+  width: min(520px, 100%);
+  margin: 0 auto 24px;
+  padding: clamp(18px, 4vw, 28px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.sign-in-panel form {
+  display: grid;
+  gap: 14px;
+}
+
+.sign-in-panel .field input {
+  width: 100%;
+  min-height: 48px;
+  font-size: 16px;
+}
+
+.sign-in-panel form .primary-button {
+  width: 100%;
+  min-height: 48px;
+  justify-content: center;
+}
+
+.auth-switch {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: .84rem;
+  text-align: center;
+}
+
 .auth-provider-button {
   width: 100%;
   margin-top: 8px;
+  min-height: 46px;
   justify-content: center;
 }
 

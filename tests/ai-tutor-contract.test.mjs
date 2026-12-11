@@ -18,6 +18,12 @@ test('AI Tutor keeps quota enforcement and conversation persistence', () => {
   assert.match(functionSource, /role: 'assistant'/);
 });
 
+test('AI Tutor only emits CORS headers for explicitly allowed APP_ORIGIN values', () => {
+  assert.match(functionSource, /Deno\.env\.get\('APP_ORIGIN'\)/);
+  assert.match(functionSource, /allowedOrigins\.includes\(origin\)/);
+  assert.doesNotMatch(functionSource, /Access-Control-Allow-Origin['"]\s*:\s*['"]\*['"]/);
+});
+
 test('AI provider selection is server-side and defaults to Anthropic', () => {
   assert.match(functionSource, /Deno\.env\.get\('AI_PROVIDER'\) \?\? 'anthropic'/);
   assert.match(providerSource, /ANTHROPIC_API_KEY/);
