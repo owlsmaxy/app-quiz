@@ -14,6 +14,13 @@ test('Supabase config and client preserve existing project URL and anon key', ()
   assert.match(clientSource, /signUp/);
 });
 
+test('Google and GitHub OAuth sign-in are available in the account UI', () => {
+  assert.match(clientSource, /signInWithOAuth\(\{ provider: 'google'/);
+  assert.match(clientSource, /signInWithOAuth\(\{ provider: 'github'/);
+  assert.match(appSource, /data-google-signin/);
+  assert.match(appSource, /data-github-signin/);
+});
+
 test('Auth page renders Display Name during signup, but omits it during sign-in', () => {
   // Check showNameField logic in appSource
   assert.match(appSource, /const showNameField\s*=\s*!cloudAuth\s*\|\|\s*authMode\s*===\s*'signup'/);

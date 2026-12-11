@@ -70,7 +70,79 @@
   async function signUp(email, password, displayName) { if (client) return client.auth.signUp({ email, password, options: { data: { display_name: displayName } } }); return unavailable(); }
   async function sendMagicLink(email, redirectTo) { if (client) return client.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo } }); return unavailable(); }
   async function signInWithGoogle(redirectTo) { if (client) return client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } }); return unavailable(); }
+  async function signInWithGitHub(redirectTo) { if (client) return client.auth.signInWithOAuth({ provider: 'github', options: { redirectTo } }); return unavailable(); }
   async function resetPassword(email, redirectTo) { if (client) return client.auth.resetPasswordForEmail(email, { redirectTo }); return unavailable(); }
   async function signOut() { if (client) return client.auth.signOut(); return unavailable(); }
-  window.AtlasCloud = Object.freeze({ isConfigured: () => Boolean(client), getConfigStatus: () => config.status, getClient: () => client, authReady, getSession, getUser, onAuthStateChange, sendMessage, listConversations, loadMessages, searchMessages, renameConversation, deleteConversation, signIn, signUp, sendMagicLink, signInWithGoogle, resetPassword, signOut });
+  async function ensureExpectedUser(expectedUserId) {
+    const api = await requireClient();
+    if (api.error) return api;
+    const { data, error } = await api.auth.getUser();
+    if (error) return { error };
+    if (!data?.user || data.user.id !== expectedUserId) return { error: { message: 'Your signed-in account changed. Please retry the progress sync.' } };
+    return { api };
+  }
+  async function mergeGuestProgress(batch, expectedUserId) {
+    const result = await ensureExpectedUser(expectedUserId);
+    if (result.error) return result;
+    return result.api.rpc('merge_guest_progress', { p_batch: batch });
+  }
+  async function confirmGuestProgress(batchIds, expectedUserId) {
+    const result = await ensureExpectedUser(expectedUserId);
+    if (result.error) return result;
+    return result.api.from('account_merge_batches').select('batch_id').in('batch_id', batchIds);
+  }
+  async function loadAccountSnapshot() {
+    const api = await requireClient();
+    if (api.error) return api;
+    const results = await Promise.all([
+      api.from('profiles').select('id,display_name,avatar_url,country_code,preferences,learning_state').maybeSingle(),
+      api.from('quiz_attempts').select('client_id,quiz_id,title,category,score,total_questions,duration_seconds,xp,premium_quiz,answers,completed_at,verified').order('completed_at', { ascending: false }).limit(500),
+      api.from('question_stats').select('source_id,question_id,attempts,correct,incorrect').limit(2000),
+      api.from('streaks').select('source_id,activity_date,activity_count,verified').order('activity_date', { ascending: false }).limit(400),
+      api.from('notification_prefs').select('daily_reminder_enabled,reminder_time,timezone,quiet_start,quiet_end,weekly_email_enabled').maybeSingle()
+    ]);
+    const failed = results.find(result => result.error);
+    if (failed) return { error: failed.error };
+    return {
+      data: {
+        profile: results[0].data,
+        attempts: results[1].data || [],
+        questionStats: results[2].data || [],
+        streaks: results[3].data || [],
+        notificationPreferences: results[4].data
+      },
+      error: null
+    };
+  }
+  async function deleteMyLearningData() {
+    const api = await requireClient();
+    if (api.error) return api;
+    return api.rpc('delete_my_learning_data');
+  }
+  window.AtlasCloud = Object.freeze({
+    isConfigured: () => Boolean(client),
+    getConfigStatus: () => config.status,
+    getClient: () => client,
+    authReady,
+    getSession,
+    getUser,
+    onAuthStateChange,
+    sendMessage,
+    listConversations,
+    loadMessages,
+    searchMessages,
+    renameConversation,
+    deleteConversation,
+    signIn,
+    signUp,
+    sendMagicLink,
+    signInWithGoogle,
+    signInWithGitHub,
+    resetPassword,
+    signOut,
+    mergeGuestProgress,
+    confirmGuestProgress,
+    loadAccountSnapshot,
+    deleteMyLearningData
+  });
 })();

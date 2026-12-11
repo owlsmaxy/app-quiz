@@ -113,6 +113,7 @@ const navItems = [
   ['help', 'Help & Support', 'help']
 ];
 const storageKey = 'atlas-learn-demo-v1';
+const accountCacheKey = userId => `atlas-learn-account-cache-v1-${userId}`;
 const membershipConfig = {
   currency: 'USD',
   prices: { monthly: 4.99, yearly: 39.99 },
@@ -140,14 +141,15 @@ const defaultState = {
   customQuestions: [],
   quizAttempts: [],
   questionStats: {},
+  questionStatsLocal: {},
   topicPerformance: {},
   membershipUsage: { month: '', quizzesStarted: 0 },
   topicCompletions: []
 };
 
-function loadState() {
+function loadState(sourceKey = storageKey) {
   try {
-    const raw = localStorage.getItem(storageKey);
+    const raw = localStorage.getItem(sourceKey);
     if (!raw) return structuredClone(defaultState);
     const saved = JSON.parse(raw);
     const restored = {
@@ -161,6 +163,9 @@ function loadState() {
       customQuestions: Array.isArray(saved.customQuestions) ? saved.customQuestions : [],
       quizAttempts: Array.isArray(saved.quizAttempts) ? saved.quizAttempts : [],
       questionStats: saved.questionStats && typeof saved.questionStats === 'object' ? saved.questionStats : {},
+      questionStatsLocal: saved.questionStatsLocal && typeof saved.questionStatsLocal === 'object'
+        ? saved.questionStatsLocal
+        : (saved.questionStats && typeof saved.questionStats === 'object' ? saved.questionStats : {}),
       topicPerformance: saved.topicPerformance && typeof saved.topicPerformance === 'object' ? saved.topicPerformance : {},
       membershipUsage: saved.membershipUsage && typeof saved.membershipUsage === 'object'
         ? saved.membershipUsage : structuredClone(defaultState.membershipUsage),
@@ -293,6 +298,14 @@ function loadState() {
         correct: numberOrDefault(entry.correct),
         incorrect: numberOrDefault(entry.incorrect)
       }]));
+    restored.questionStatsLocal = Object.fromEntries(Object.entries(restored.questionStatsLocal)
+      .filter(([id, entry]) => typeof id === 'string' && entry && typeof entry === 'object')
+      .slice(-1000)
+      .map(([id, entry]) => [id, {
+        attempts: numberOrDefault(entry.attempts),
+        correct: numberOrDefault(entry.correct),
+        incorrect: numberOrDefault(entry.incorrect)
+      }]));
     const catalogSubjects = [...AtlasEducation.subjects, ...AtlasEducation.university.flatMap(faculty => faculty.programmes).flatMap(programme => programme.units)];
     const topicCompletions = new Map();
     for (const completion of restored.topicCompletions) {
@@ -360,6 +373,21 @@ let aiCloudConversationsLoaded = false;
 let cloudSession = null;
 let cloudAuthReady = false;
 let cloudAuthSubscription = null;
+let cloudSyncReady = false;
+let cloudSyncPromise = null;
+let cloudSyncTimer = null;
+let cloudSyncPending = false;
+let cloudSyncErrorShown = false;
+let accountSessionPromise = null;
+let accountSessionUserId = '';
+let guestCleanupPendingUserId = '';
+const localInstallId = (() => {
+  try { return window.AtlasAccountSync?.installId?.() || `install-${Date.now()}-atlas-learn`; }
+  catch (error) {
+    console.warn('A stable local sync identifier could not be stored.', error);
+    return `install-${Date.now()}-atlas-learn`;
+  }
+})();
 let aiCloudLoading = false;
 let aiRequestToken = 0;
 let aiLastQuestion = '';
@@ -399,10 +427,12 @@ function initials(name) {
 }
 function persist() {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(state));
+    const accountId = cloudSyncReady ? cloudSession?.user?.id : '';
+    localStorage.setItem(accountId ? accountCacheKey(accountId) : storageKey, JSON.stringify(state));
+    if (accountId) scheduleCloudSync();
     return true;
   } catch (error) {
-    console.error('Unable to save Atlas Learn demo data.', error);
+    console.error('Unable to save Atlas Learn progress.', error);
     showToast('Your browser could not save this change. Check its storage settings.', 'warning');
     return false;
   }
@@ -414,6 +444,230 @@ function showToast(message, type = '') {
   toast.textContent = message;
   toastRegion.append(toast);
   window.setTimeout(() => toast.remove(), 3400);
+}
+function scheduleCloudSync() {
+  if (!cloudSyncReady || !cloudSession?.user?.id || !window.AtlasAccountSync) return;
+  if (cloudSyncPromise) {
+    cloudSyncPending = true;
+    return;
+  }
+  if (cloudSyncTimer) window.clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = window.setTimeout(() => {
+    cloudSyncTimer = null;
+    syncAccountSnapshot();
+  }, 700);
+}
+async function syncAccountSnapshot() {
+  if (!cloudSyncReady || !cloudSession?.user?.id) return false;
+  if (cloudSyncPromise) {
+    cloudSyncPending = true;
+    return cloudSyncPromise;
+  }
+  cloudSyncPromise = (async () => {
+    do {
+      cloudSyncPending = false;
+      const snapshot = structuredClone(state);
+      const expectedUserId = cloudSession.user.id;
+      await window.AtlasAccountSync.mergeGuestState(
+        snapshot,
+        localInstallId,
+        batch => window.AtlasCloud.mergeGuestProgress(batch, expectedUserId),
+        batchIds => window.AtlasCloud.confirmGuestProgress(batchIds, expectedUserId)
+      );
+    } while (cloudSyncPending);
+    return true;
+  })();
+  try {
+    const synced = await cloudSyncPromise;
+    cloudSyncErrorShown = false;
+    if (guestCleanupPendingUserId === cloudSession?.user?.id) {
+      try {
+        localStorage.setItem(accountCacheKey(guestCleanupPendingUserId), JSON.stringify(state));
+        localStorage.removeItem(storageKey);
+        guestCleanupPendingUserId = '';
+      } catch (error) {
+        console.error('Guest progress is synced, but the local guest copy could not be cleared.', error);
+        showToast('Your progress is synced, but the old guest copy remains on this device. You can retry from your profile.', 'warning');
+      }
+    }
+    return synced;
+  } catch (error) {
+    cloudSyncPending = false;
+    console.error('Atlas Learn account sync failed.', error);
+    if (!cloudSyncErrorShown) {
+      showToast('Your changes are saved on this device. Cloud sync failed; Atlas Learn will retry when you reconnect.', 'warning');
+      cloudSyncErrorShown = true;
+    }
+    return false;
+  } finally {
+    cloudSyncPromise = null;
+    if (cloudSyncPending) scheduleCloudSync();
+  }
+}
+function stateFromAccountSnapshot(snapshot, user) {
+  const profile = snapshot.profile || {};
+  const preferences = profile.preferences && typeof profile.preferences === 'object' ? profile.preferences : {};
+  const learningState = profile.learning_state && typeof profile.learning_state === 'object' ? profile.learning_state : {};
+  const rawStats = learningState.stats && typeof learningState.stats === 'object' ? learningState.stats : {};
+  const attempts = Array.isArray(snapshot.attempts) ? snapshot.attempts : [];
+  const detailedAttempts = [];
+  const history = attempts.map(row => {
+    const data = row.answers && typeof row.answers === 'object' && !Array.isArray(row.answers) ? row.answers : {};
+    const hasDetail = Array.isArray(data.questions) && data.questions.length > 0;
+    if (hasDetail) {
+      detailedAttempts.push({
+        id: String(data.attempt_id || row.client_id || ''),
+        title: String(row.title || 'Quiz'),
+        mode: String(data.mode || 'practice'),
+        completedAt: row.completed_at,
+        metadata: data.metadata && typeof data.metadata === 'object' ? data.metadata : {},
+        questions: data.questions,
+        answers: Array.isArray(data.answers) ? data.answers : []
+      });
+    }
+    return {
+      quizId: String(row.quiz_id || ''),
+      title: String(row.title || 'Quiz'),
+      category: String(row.category || ''),
+      correct: Math.max(0, Number(row.score) || 0),
+      total: Math.max(1, Number(row.total_questions) || 1),
+      xp: Math.max(0, Number(row.xp) || 0),
+      premiumQuiz: Boolean(row.premium_quiz),
+      date: row.completed_at,
+      durationSeconds: row.duration_seconds === null ? null : Math.max(0, Number(row.duration_seconds) || 0),
+      attemptId: String(row.client_id || '')
+    };
+  }).filter(entry => Number.isFinite(Date.parse(entry.date))).slice(0, 100);
+  const globalQuestionStats = {};
+  const localQuestionStats = {};
+  for (const row of snapshot.questionStats || []) {
+    const id = String(row.question_id || '');
+    if (!id) continue;
+    const stats = {
+      attempts: Math.max(0, Number(row.attempts) || 0),
+      correct: Math.max(0, Number(row.correct) || 0),
+      incorrect: Math.max(0, Number(row.incorrect) || 0)
+    };
+    const previous = globalQuestionStats[id] || { attempts: 0, correct: 0, incorrect: 0 };
+    globalQuestionStats[id] = {
+      attempts: previous.attempts + stats.attempts,
+      correct: previous.correct + stats.correct,
+      incorrect: previous.incorrect + stats.incorrect
+    };
+    if (row.source_id === localInstallId) localQuestionStats[id] = stats;
+  }
+  const activeDates = [...new Set([
+    ...(Array.isArray(rawStats.activeDates) ? rawStats.activeDates : []),
+    ...(snapshot.streaks || []).map(row => String(row.activity_date || ''))
+  ].filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date)))].sort().slice(-60);
+  const cloudState = {
+    ...structuredClone(defaultState),
+    profile: {
+      ...structuredClone(defaultState.profile),
+      name: String(profile.display_name || user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Learner').slice(0, 40),
+      email: String(user?.email || '').slice(0, 120),
+      avatar: initials(String(profile.display_name || user?.email?.split('@')[0] || 'Learner')),
+      signedIn: true,
+      membership: null,
+      membershipStartedAt: '',
+      membershipExpiresAt: '',
+      education: { ...defaultState.profile.education, ...(preferences.education || {}) }
+    },
+    settings: {
+      ...structuredClone(defaultState.settings),
+      theme: ['system', 'light', 'dark'].includes(preferences.theme) ? preferences.theme : 'system',
+      fontSize: Math.min(18, Math.max(14, Number(preferences.font_size) || 15)),
+      sound: Boolean(preferences.sound),
+      voiceFeedback: Boolean(preferences.voice_feedback),
+      feedbackMuted: Boolean(preferences.feedback_muted),
+      reducedMotion: Boolean(preferences.reduced_motion),
+      quizHintsDismissed: Boolean(preferences.quiz_hints_dismissed),
+      notifications: Boolean(snapshot.notificationPreferences?.daily_reminder_enabled)
+    },
+    stats: {
+      ...structuredClone(defaultState.stats),
+      ...rawStats,
+      activeDates,
+      lastActiveDate: String(rawStats.lastActiveDate || activeDates.at(-1) || '')
+    },
+    history,
+    quizAttempts: detailedAttempts.slice(0, 50),
+    questionStats: globalQuestionStats,
+    questionStatsLocal: localQuestionStats,
+    topicPerformance: learningState.topic_performance && typeof learningState.topic_performance === 'object' ? learningState.topic_performance : {},
+    topicCompletions: Array.isArray(learningState.topic_completions) ? learningState.topic_completions : [],
+    certificates: Array.isArray(learningState.certificates) ? learningState.certificates : []
+  };
+  return cloudState;
+}
+function combineAccountStates(accountState, incomingState) {
+  if (!accountState) return structuredClone(incomingState);
+  const merged = structuredClone(accountState);
+  const baseAttempts = window.AtlasAccountSync.makeAttempts(accountState);
+  const incomingAttempts = window.AtlasAccountSync.makeAttempts(incomingState);
+  const knownIds = new Set(baseAttempts.map(attempt => attempt.client_id));
+  const newIds = new Set(incomingAttempts.filter(attempt => !knownIds.has(attempt.client_id)).map(attempt => attempt.client_id));
+  const incomingHistory = incomingState.history || [];
+  const incomingIdByIndex = new Map(incomingAttempts.map((attempt, index) => [index, attempt.client_id]));
+  const newHistory = incomingHistory.filter((entry, index) => newIds.has(incomingIdByIndex.get(index)));
+  merged.history = [...(accountState.history || []), ...newHistory]
+    .sort((left, right) => Date.parse(right.date) - Date.parse(left.date)).slice(0, 100);
+  const newAttempts = incomingAttempts.filter(attempt => newIds.has(attempt.client_id));
+  merged.stats = { ...accountState.stats };
+  merged.stats.xp = Math.max(0, Number(merged.stats.xp) || 0) + newAttempts.reduce((sum, attempt) => sum + attempt.xp, 0);
+  merged.stats.points = Math.max(0, Number(merged.stats.points) || 0) + newAttempts.reduce((sum, attempt) => sum + attempt.score * 10, 0);
+  merged.stats.quizzes = Math.max(0, Number(merged.stats.quizzes) || 0) + newAttempts.length;
+  merged.stats.correct = Math.max(0, Number(merged.stats.correct) || 0) + newAttempts.reduce((sum, attempt) => sum + attempt.score, 0);
+  merged.stats.activeDates = [...new Set([...(accountState.stats.activeDates || []), ...(incomingState.stats.activeDates || [])])].sort().slice(-60);
+  merged.stats.lastActiveDate = merged.stats.activeDates.at(-1) || '';
+  merged.stats.streak = Math.max(Number(accountState.stats.streak) || 0, Number(incomingState.stats.streak) || 0);
+  merged.stats.completedChallenges = [...new Set([...(accountState.stats.completedChallenges || []), ...(incomingState.stats.completedChallenges || [])])];
+  merged.profile = {
+    ...accountState.profile,
+    ...incomingState.profile,
+    education: { ...accountState.profile.education, ...incomingState.profile.education },
+    membership: null,
+    membershipStartedAt: '',
+    membershipExpiresAt: ''
+  };
+  merged.settings = { ...accountState.settings, ...incomingState.settings };
+  const mergedLocalStats = { ...(accountState.questionStatsLocal || {}) };
+  for (const [id, stats] of Object.entries(incomingState.questionStatsLocal || incomingState.questionStats || {})) {
+    const existing = mergedLocalStats[id] || { attempts: 0, correct: 0, incorrect: 0 };
+    mergedLocalStats[id] = {
+      attempts: Math.max(existing.attempts, Number(stats.attempts) || 0),
+      correct: Math.max(existing.correct, Number(stats.correct) || 0),
+      incorrect: Math.max(existing.incorrect, Number(stats.incorrect) || 0)
+    };
+  }
+  merged.questionStatsLocal = mergedLocalStats;
+  merged.questionStats = { ...(accountState.questionStats || {}) };
+  for (const [id, stats] of Object.entries(mergedLocalStats)) {
+    const oldLocal = accountState.questionStatsLocal?.[id] || { attempts: 0, correct: 0, incorrect: 0 };
+    const total = merged.questionStats[id] || { attempts: 0, correct: 0, incorrect: 0 };
+    merged.questionStats[id] = {
+      attempts: Math.max(0, total.attempts - oldLocal.attempts) + stats.attempts,
+      correct: Math.max(0, total.correct - oldLocal.correct) + stats.correct,
+      incorrect: Math.max(0, total.incorrect - oldLocal.incorrect) + stats.incorrect
+    };
+  }
+  const quizAttempts = [...(accountState.quizAttempts || []), ...(incomingState.quizAttempts || [])].filter(item => item && typeof item.id === 'string');
+  const certificates = [...(accountState.certificates || []), ...(incomingState.certificates || [])].filter(item => item && typeof item.id === 'string');
+  const customQuestions = [...(accountState.customQuestions || []), ...(incomingState.customQuestions || [])].filter(item => item && typeof item.id === 'string');
+  merged.quizAttempts = [...new Map(quizAttempts.map(item => [item.id, item])).values()].slice(0, 50);
+  merged.certificates = [...new Map(certificates.map(item => [item.id, item])).values()].slice(0, 100);
+  merged.customQuestions = [...new Map(customQuestions.map(item => [item.id, item])).values()].slice(0, 500);
+  merged.topicPerformance = { ...(accountState.topicPerformance || {}) };
+  for (const [key, entries] of Object.entries(incomingState.topicPerformance || {})) {
+    if (!Array.isArray(entries)) continue;
+    const existingEntries = Array.isArray(merged.topicPerformance[key]) ? merged.topicPerformance[key] : [];
+    const combined = [...existingEntries, ...entries];
+    merged.topicPerformance[key] = [...new Map(combined.map(item => [JSON.stringify(item), item])).values()].slice(-20);
+  }
+  const topicCompletions = [...(accountState.topicCompletions || []), ...(incomingState.topicCompletions || [])]
+    .filter(item => item && typeof item.contextKey === 'string');
+  merged.topicCompletions = [...new Map(topicCompletions.map(item => [item.contextKey, item])).values()].slice(-1000);
+  return merged;
 }
 function todayKey(date = new Date()) {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -2036,7 +2290,9 @@ function startBankPractice(questions, title, { unlimited = false, loopState = nu
     showHints: !state.settings.quizHintsDismissed,
     unlimited,
     loopPool: [...loopPool],
-    loopState
+    loopState,
+    loopQuestionStats: structuredClone(state.questionStats),
+    loopQuestionStatsLocal: structuredClone(state.questionStatsLocal)
   };
   navigate('quiz');
 }
@@ -2130,6 +2386,10 @@ function recordEndlessAnswer() {
   quizSession.recordedStats.add(quizSession.current);
   quizSession.loopQuestionStats = AtlasQuizEngine.recordQuestionStats(
     quizSession.loopQuestionStats || state.questionStats,
+    [{ question, response, correct: AtlasQuestionBank.gradeAnswer(question, response), answered: true }]
+  );
+  quizSession.loopQuestionStatsLocal = AtlasQuizEngine.recordQuestionStats(
+    quizSession.loopQuestionStatsLocal || state.questionStatsLocal,
     [{ question, response, correct: AtlasQuestionBank.gradeAnswer(question, response), answered: true }]
   );
 }
@@ -2281,6 +2541,7 @@ function finishQuiz(force = false) {
     if (quizSession.unlimited) {
       recordEndlessAnswer();
       state.questionStats = quizSession.loopQuestionStats || state.questionStats;
+      state.questionStatsLocal = quizSession.loopQuestionStatsLocal || state.questionStatsLocal;
     }
     quizSession.answers = quizSession.questions.map((question, index) => {
       const response = quizSession.responses[index] ?? null;
@@ -2288,6 +2549,12 @@ function finishQuiz(force = false) {
     });
     if (!quizSession.unlimited) {
       state.questionStats = AtlasQuizEngine.recordQuestionStats(state.questionStats, quizSession.answers.map(answer => ({
+        question: answer.question,
+        response: answer.response,
+        correct: answer.correct,
+        answered: bankResponseComplete(answer.response)
+      })));
+      state.questionStatsLocal = AtlasQuizEngine.recordQuestionStats(state.questionStatsLocal, quizSession.answers.map(answer => ({
         question: answer.question,
         response: answer.response,
         correct: answer.correct,
@@ -2449,14 +2716,17 @@ function profilePage() {
   const earned = achievements().filter(item => item.earned);
   const membershipLabel = membershipStatusLabel();
   const membership = membershipStatus();
-  return `${pageHeading('YOUR LEARNING, YOUR WAY', 'My profile', 'A personal snapshot of your progress on this browser.', '<button type="button" class="secondary-button" data-page="settings">Learning preferences</button>')}
-    <section class="profile-hero"><div class="profile-avatar-large">${escapeHTML(initials(state.profile.name))}</div><div class="profile-info"><h2>${name}</h2><p>${email || 'No email added'} · Local demo profile</p><span class="profile-tag ${membership.isActive ? 'premium-profile-tag' : ''}">${membership.isActive ? '♛' : '✦'} ${membershipLabel}</span></div><button type="button" class="secondary-button" data-page="premium">Manage membership</button><button type="button" class="secondary-button" data-scroll-edit>Edit profile</button></section>
+  const connectedAccount = Boolean(cloudSession?.user);
+  const syncStatus = cloudSyncReady ? 'Your progress is synced to your Atlas Learn account. A local cache is kept for offline use.' : 'Your guest progress is kept on this device until cloud sync is confirmed.';
+  return `${pageHeading('YOUR LEARNING, YOUR WAY', 'My profile', connectedAccount ? 'Your profile and learning progress are connected to your account.' : 'A personal snapshot of your progress on this device.', '<button type="button" class="secondary-button" data-page="settings">Learning preferences</button>')}
+    <section class="profile-hero"><div class="profile-avatar-large">${escapeHTML(initials(state.profile.name))}</div><div class="profile-info"><h2>${name}</h2><p>${email || 'No email added'} · ${connectedAccount ? 'Atlas Learn account' : 'Guest profile'}</p><span class="profile-tag ${membership.isActive ? 'premium-profile-tag' : ''}">${membership.isActive ? '♛' : '✦'} ${membershipLabel}</span></div><button type="button" class="secondary-button" data-page="premium">Manage membership</button><button type="button" class="secondary-button" data-scroll-edit>Edit profile</button></section>
     <section class="membership-management ${membership.isExpired ? 'expired' : ''}" aria-label="Membership details"><div><span class="eyebrow">${membership.isExpired ? 'PREVIOUS DEMO MEMBERSHIP EXPIRED' : 'CURRENT MEMBERSHIP'}</span><h2>${membership.isActive ? `Atlas Plus ${membership.plan === 'yearly' ? 'Yearly' : 'Monthly'}` : membership.isExpired ? `Free · Previous Atlas Plus ${membership.plan === 'yearly' ? 'Yearly' : 'Monthly'}` : 'Free membership'}</h2><p>${membership.isActive || membership.isExpired ? `Started ${formatMembershipDate(membership.startedAt)} · ${membership.isExpired ? 'Expired' : 'Access ends'} ${formatMembershipDate(membership.expiresAt)}` : `${freeQuizAttemptsUsed()} of ${membershipConfig.freeMonthlyQuizLimit} Free quiz starts used this month. Your learning progress stays saved if you change plans.`}</p></div><button type="button" class="${membership.isExpired ? 'primary-button gold-button' : 'secondary-button'}" data-page="premium">${membership.isActive ? 'Manage plan' : membership.isExpired ? 'Choose a plan again' : 'Compare plans'} ${icons.arrow}</button></section>
     <div class="profile-stats"><div class="profile-stat"><strong>${state.stats.quizzes}</strong><span>Quizzes completed</span></div><div class="profile-stat"><strong>${state.stats.points}</strong><span>Learning points</span></div><div class="profile-stat"><strong>${earned.length}</strong><span>Badges earned</span></div></div>
-    <section class="form-card" id="profile-edit"><h3>Profile details</h3><p>Only saved in this browser. This is not a verified account.</p><form id="profile-form"><div class="form-grid"><div class="field"><label for="profile-name">Display name</label><input id="profile-name" name="name" value="${name}" maxlength="40" required autocomplete="nickname"></div><div class="field"><label for="profile-email">Email (optional)</label><input id="profile-email" name="email" type="email" value="${email}" maxlength="120" autocomplete="email"></div></div><div class="form-actions"><button type="submit" class="primary-button">Save changes</button><span class="form-footnote">No password or authentication credentials are stored.</span></div></form></section>
+    ${connectedAccount ? `<section class="form-card account-sync-card" aria-label="Account synchronization"><h3>Account sync</h3><p>${escapeHTML(syncStatus)}</p>${cloudSyncReady ? '' : '<button type="button" class="secondary-button" data-retry-account-sync>Retry sync</button>'}<button type="button" class="danger-button" data-delete-my-data>Delete my Atlas Learn data</button></section>` : ''}
+    <section class="form-card" id="profile-edit"><h3>Profile details</h3><p>${connectedAccount ? 'Your changes sync to your Supabase account.' : 'Guest profile details are saved on this device only.'}</p><form id="profile-form"><div class="form-grid"><div class="field"><label for="profile-name">Display name</label><input id="profile-name" name="name" value="${name}" maxlength="40" required autocomplete="nickname"></div><div class="field"><label for="profile-email">Email (optional)</label><input id="profile-email" name="email" type="email" value="${email}" maxlength="120" autocomplete="email"></div></div><div class="form-actions"><button type="submit" class="primary-button">Save changes</button><span class="form-footnote">No password or authentication credentials are stored in Atlas Learn.</span></div></form></section>
     <section class="form-card" style="margin-top:15px"><div class="section-heading"><div><h3>Recent quiz activity</h3><p>Your recent sessions and earned experience.</p></div><button class="text-button" type="button" data-page="rewards">View rewards</button></div>${historyMarkup(8)}</section>
     <section class="form-card saved-attempts-card"><div class="section-heading"><div><h3>Completed custom quizzes</h3><p>Review saved answers, scores and explanations.</p></div><button class="text-button" type="button" data-page="quiz-builder">Create quiz</button></div>${quizAttemptsMarkup()}</section>
-    <div class="danger-zone"><div><strong>${state.profile.signedIn ? 'Sign out of demo mode' : 'Continue as a demo learner'}</strong><span>${state.profile.signedIn ? 'Progress remains saved in this browser and is not protected by an account.' : 'Enter a display name to set up a local demo profile.'}</span></div><button type="button" class="danger-button" data-sign-out>${state.profile.signedIn ? 'Sign out' : 'Continue in demo mode'}</button></div>`;
+    <div class="danger-zone"><div><strong>${connectedAccount ? 'Sign out of Atlas Learn' : 'Continue as a guest learner'}</strong><span>${connectedAccount ? 'Your confirmed progress remains with your account.' : 'Guest progress stays on this device until you sign in and confirm a sync.'}</span></div><button type="button" class="danger-button" data-sign-out>${connectedAccount ? 'Sign out' : 'Continue as guest'}</button></div>`;
 }
 function analyticsPage() {
   const isPremium = hasActivePremiumMembership();
@@ -2549,7 +2819,7 @@ function formatMembershipPrice(price) {
 }
 
 function settingsPage() {
-  return `${pageHeading('MAKE IT FEEL LIKE YOURS', 'Settings', 'Personalize your learning space. Changes save on this device.')}
+  return `${pageHeading('MAKE IT FEEL LIKE YOURS', 'Settings', cloudSyncReady ? 'Personalize your learning space. Changes sync to your account.' : 'Personalize your learning space. Guest changes save on this device.')}
     <div class="settings-layout">
       ${educationPreferenceForm()}
       <section class="settings-card"><div class="settings-card-head"><span class="settings-card-icon">${icons.explore}</span><div><h3>Appearance</h3><p>Choose a comfortable look for every session.</p></div></div>
@@ -2558,28 +2828,28 @@ function settingsPage() {
         <div class="setting-row"><div><strong>Interface text size</strong><p>Fine-tune text size to your preference.</p></div><div class="font-size-control"><input type="range" id="setting-font-size" min="14" max="18" value="${state.settings.fontSize}" aria-label="Interface text size"><span class="font-size-value" id="font-size-value">${state.settings.fontSize}px</span></div></div>
       </section>
       <section class="settings-card"><div class="settings-card-head"><span class="settings-card-icon">${icons.settings}</span><div><h3>Learning preferences</h3><p>Adjust helpful cues and motion in the interface.</p></div></div>
-        <div class="setting-row"><div><strong>Learning reminders</strong><p>Browser-only preference. No notifications are sent in demo mode.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.notifications}" aria-label="Learning reminders" data-setting-toggle="notifications"></button></div>
+        <div class="setting-row"><div><strong>Learning reminders</strong><p>Preference only; no notifications are sent yet.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.notifications}" aria-label="Learning reminders" data-setting-toggle="notifications"></button></div>
          <div class="setting-row"><div><strong>Answer sound</strong><p>Play a subtle tone after you answer a question.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.sound}" aria-label="Answer sound" data-setting-toggle="sound"></button></div>
          <div class="setting-row"><div><strong>Spoken quiz feedback</strong><p>Use browser text-to-speech for short, encouraging answer feedback.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.voiceFeedback}" aria-label="Spoken quiz feedback" data-setting-toggle="voiceFeedback"></button></div>
          <div class="setting-row"><div><strong>Mute quiz feedback</strong><p>Silence both answer tones and spoken feedback.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.feedbackMuted}" aria-label="Mute quiz feedback" data-setting-toggle="feedbackMuted"></button></div>
         <div class="setting-row"><div><strong>Reduce motion</strong><p>Limit transitions and animation.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.reducedMotion}" aria-label="Reduce motion" data-setting-toggle="reducedMotion"></button></div>
       </section>
-      <div class="demo-warning">Demo mode: settings and quiz activity are stored in this browser’s local storage. This is not a secure user account or cloud backup. Never enter a password or payment information.</div>
+      ${cloudSession?.user ? `<div class="demo-warning">${cloudSyncReady ? 'Signed-in progress syncs to your Supabase account. This browser also keeps an offline cache.' : 'Your account is signed in, but progress sync is waiting for confirmation. Your guest copy has not been removed.'}</div>` : '<div class="demo-warning">Guest mode: settings and quiz activity are stored on this device. Sign in to sync your progress. Never enter a password unless secure account mode is available.</div>'}
     </div>`;
 }
 
 function authPage() {
   const cloudAuth = window.AtlasCloud?.isConfigured?.();
   const showNameField = !cloudAuth || authMode === 'signup';
-  return `${pageHeading('A FRESH PAGE, A FRESH START', cloudAuth ? (authMode === 'signup' ? 'Create your account' : 'Sign in to Atlas Learn') : 'Your learning profile', cloudAuth ? 'Use your Supabase account to save AI Tutor conversations across sessions.' : 'Save a display name for this browser and make the experience yours.')}
-    <section class="sign-in-panel"><div class="demo-warning" style="margin-bottom:18px"><strong>${cloudAuth ? 'Secure account mode.' : 'Demonstration mode only.'}</strong> ${cloudAuth ? 'Your password is handled by Supabase Auth and never stored by Atlas Learn.' : 'No secure authentication service is configured. Do not enter a password or sensitive information.'}</div>
-    <h2>${cloudAuth ? (authMode === 'signup' ? 'Create your Atlas Learn account' : 'Welcome back, learner') : (authMode === 'signup' ? 'Set up your demo profile' : 'Welcome back, learner')}</h2><p>${cloudAuth ? (authMode === 'signup' ? 'Register with a display name, email, and password to sync your learning journey.' : 'Sign in with your email and password to use the persistent AI Tutor and conversation history.') : 'This creates a local display profile only. Your progress stays in this browser and is not synced or protected by an account.'}</p>
+  return `${pageHeading('A FRESH PAGE, A FRESH START', cloudAuth ? (authMode === 'signup' ? 'Create your account' : 'Sign in to Atlas Learn') : 'Your learning profile', cloudAuth ? 'Sign in to sync your quiz history, learning progress, and profile across devices.' : 'Save a display name for this browser and make the experience yours.')}
+    <section class="sign-in-panel"><div class="demo-warning" style="margin-bottom:18px"><strong>${cloudAuth ? 'Secure account mode.' : 'Guest mode.'}</strong> ${cloudAuth ? 'Supabase handles your password; Atlas Learn never stores it.' : 'No secure authentication service is configured. Do not enter a password or sensitive information.'}</div>
+    <h2>${cloudAuth ? (authMode === 'signup' ? 'Create your Atlas Learn account' : 'Welcome back, learner') : (authMode === 'signup' ? 'Set up your guest profile' : 'Welcome back, learner')}</h2><p>${cloudAuth ? (authMode === 'signup' ? 'Register with a display name and email to sync your learning journey.' : 'Sign in to sync saved quizzes and progress. Your guest progress will remain on this device until the sync is confirmed.') : 'This creates a local display profile only. Sign in when you want to sync progress across devices.'}</p>
     <form id="demo-profile-form">
       ${showNameField ? `<div class="field"><label for="demo-name">Display name</label><input id="demo-name" name="name" maxlength="40" autocomplete="nickname" value="${escapeHTML(state.profile.name && state.profile.name !== 'Guest learner' ? state.profile.name : '')}" required placeholder="What should we call you?"></div>` : ''}
       <div class="field"><label for="demo-email">Email ${cloudAuth ? '' : '(optional)'}</label><input id="demo-email" name="email" type="email" maxlength="120" autocomplete="email" value="${escapeHTML(state.profile.email || '')}" ${cloudAuth ? 'required' : ''} placeholder="you@example.com"></div>
       ${cloudAuth ? `<div class="field"><label for="demo-password">Password</label><input id="demo-password" name="password" type="password" minlength="8" autocomplete="${authMode === 'signup' ? 'new-password' : 'current-password'}" required placeholder="At least 8 characters"></div>` : ''}
       <button type="submit" class="primary-button">${cloudAuth ? (authMode === 'signup' ? 'Create secure account' : 'Sign in securely') : (authMode === 'signup' ? 'Create local demo profile' : 'Continue in demo mode')} ${icons.arrow}</button></form>
-    ${cloudAuth ? `<div class="auth-divider"><span>or</span></div><button type="button" class="secondary-button auth-provider-button" data-magic-link>Send me a magic link</button><button type="button" class="secondary-button auth-provider-button" data-google-signin>Continue with Google</button>` : ''}
+    ${cloudAuth ? `<div class="auth-divider"><span>or</span></div><button type="button" class="secondary-button auth-provider-button" data-magic-link>Send me a magic link</button><button type="button" class="secondary-button auth-provider-button" data-google-signin>Continue with Google</button><button type="button" class="secondary-button auth-provider-button" data-github-signin>Continue with GitHub</button>` : ''}
     <div class="auth-switch">${authMode === 'signup' ? 'Already have an account?' : 'New to Atlas Learn?'} <button type="button" data-auth-switch>${authMode === 'signup' ? 'Sign in' : 'Create an account'}</button></div>
     <div class="auth-switch"><button type="button" data-forgot-password>Forgot password?</button> ${cloudAuth ? 'We will email a secure reset link.' : 'Password recovery requires a secure account provider.'}</div>
     <div class="auth-switch"><button type="button" data-page="home">Continue as guest</button></div></section>`;
@@ -3534,7 +3804,7 @@ function bindPageInteractions() {
     state.profile.name = String(form.get('name')).trim().slice(0, 40);
     state.profile.email = String(form.get('email')).trim().slice(0, 120);
     state.profile.avatar = initials(state.profile.name);
-    persist(); render(); showToast('Your local profile has been updated.', 'success');
+    persist(); render(); showToast(cloudSyncReady ? 'Your profile has been updated and will sync.' : 'Your guest profile has been updated on this device.', 'success');
   });
   document.getElementById('demo-profile-form')?.addEventListener('submit', async event => {
     event.preventDefault();
@@ -3613,8 +3883,10 @@ function bindPageInteractions() {
         state.profile.signedIn = true;
         persist();
         navigate('home');
-        showToast(authMode === 'signup' ? 'Account created. Welcome to Atlas Learn!' : 'You are signed in.', 'success');
+        showToast(authMode === 'signup' ? 'Account created. Your progress sync is starting.' : 'You are signed in. Your progress sync is starting.', 'success');
         return;
+      } catch (error) {
+        showToast(error?.message || 'Secure authentication could not connect. Check your connection and try again.', 'warning');
       } finally {
         if (submitBtn) submitBtn.disabled = false;
       }
@@ -3628,12 +3900,28 @@ function bindPageInteractions() {
   document.querySelector('[data-magic-link]')?.addEventListener('click', async () => {
     const email = document.getElementById('demo-email')?.value.trim();
     if (!email) { showToast('Enter your email first.', 'warning'); return; }
-    const result = await window.AtlasCloud.sendMagicLink(email, `${location.origin}${location.pathname}#auth`);
-    showToast(result.error ? (result.error.message || 'Magic link could not be sent.') : 'Check your email for a secure sign-in link.', result.error ? 'warning' : 'success');
+    try {
+      const result = await window.AtlasCloud.sendMagicLink(email, `${location.origin}${location.pathname}#auth`);
+      showToast(result.error ? (result.error.message || 'Magic link could not be sent.') : 'Check your email for a secure sign-in link.', result.error ? 'warning' : 'success');
+    } catch (error) {
+      showToast(error?.message || 'Magic link could not be sent. Check your connection and try again.', 'warning');
+    }
   });
   document.querySelector('[data-google-signin]')?.addEventListener('click', async () => {
-    const result = await window.AtlasCloud.signInWithGoogle(`${location.origin}${location.pathname}#home`);
-    if (result.error) showToast(result.error.message || 'Google sign-in could not start.', 'warning');
+    try {
+      const result = await window.AtlasCloud.signInWithGoogle(`${location.origin}${location.pathname}#home`);
+      if (result.error) showToast(result.error.message || 'Google sign-in could not start.', 'warning');
+    } catch (error) {
+      showToast(error?.message || 'Google sign-in could not start. Please retry.', 'warning');
+    }
+  });
+  document.querySelector('[data-github-signin]')?.addEventListener('click', async () => {
+    try {
+      const result = await window.AtlasCloud.signInWithGitHub(`${location.origin}${location.pathname}#home`);
+      if (result.error) showToast(result.error.message || 'GitHub sign-in could not start.', 'warning');
+    } catch (error) {
+      showToast(error?.message || 'GitHub sign-in could not start. Please retry.', 'warning');
+    }
   });
 
   const bindSearchWithFocus = (id, update) => {
@@ -4033,15 +4321,34 @@ document.addEventListener('click', async event => {
   if (button) { event.preventDefault(); navigate(button.dataset.page); return; }
   const start = event.target.closest('[data-start-quiz]');
   if (start) { startQuiz(start.dataset.startQuiz); return; }
+  if (event.target.closest('[data-retry-account-sync]')) {
+    if (cloudSession?.user) await handleAuthenticatedSession(cloudSession.user, true);
+    return;
+  }
+  if (event.target.closest('[data-delete-my-data]')) {
+    await deleteMyLearningData();
+    return;
+  }
   const signOut = event.target.closest('[data-sign-out]');
   if (signOut) {
-    if (window.AtlasCloud?.isConfigured?.()) { await window.AtlasCloud.signOut(); }
-    if (state.profile.signedIn) {
+    if (cloudSession?.user) {
+      let result;
+      try { result = await window.AtlasCloud.signOut(); }
+      catch (error) {
+        showToast(error?.message || 'Sign out could not connect. Check your connection and retry.', 'warning');
+        return;
+      }
+      if (result.error) { showToast(result.error.message || 'Sign out failed. Please retry.', 'warning'); return; }
+      handleSignedOut();
+      showToast('You are signed out. Your account data remains in Supabase.', 'success');
+    } else {
       state.profile.signedIn = false;
       state.profile.name = 'Guest learner';
       state.profile.email = '';
-      persist(); navigate('auth'); showToast('Demo profile signed out. Local quiz history remains on this device.', 'success');
-    } else navigate('auth');
+      persist();
+      navigate('auth');
+      showToast('You are continuing as a guest. Your local quiz history stays on this device.', 'success');
+    }
     return;
   }
   if (event.target.closest('[data-auth-switch]')) { authMode = authMode === 'signin' ? 'signup' : 'signin'; render(); return; }
@@ -4049,8 +4356,13 @@ document.addEventListener('click', async event => {
     if (!window.AtlasCloud?.isConfigured?.()) { showToast('Password reset needs a secure authentication provider; none is configured.', 'warning'); return; }
     const email = window.prompt('Enter your Atlas Learn account email:');
     if (!email) return;
-    const result = await window.AtlasCloud.resetPassword(email, `${location.origin}${location.pathname}#auth`);
-    showToast(result.error ? (result.error.message || 'Password reset failed.') : 'Check your email for a secure reset link.', result.error ? 'warning' : 'success'); return;
+    try {
+      const result = await window.AtlasCloud.resetPassword(email, `${location.origin}${location.pathname}#auth`);
+      showToast(result.error ? (result.error.message || 'Password reset failed.') : 'Check your email for a secure reset link.', result.error ? 'warning' : 'success');
+    } catch (error) {
+      showToast(error?.message || 'Password reset could not connect. Check your connection and retry.', 'warning');
+    }
+    return;
   }
   if (event.target.closest('[data-upgrade]')) { showToast('Membership payments and activation are not configured. No payment information was collected.', 'warning'); }
 });
@@ -4152,47 +4464,207 @@ if (state.stats.lastActiveDate && state.stats.lastActiveDate !== todayKey() && s
 render();
 window.dispatchEvent(new Event('atlas:ready'));
 if (location.hash) renderFromLocation();
-if (window.AtlasCloud?.isConfigured?.()) {
-  const syncUserSession = (user) => {
-    if (!user) return;
-    state.profile.signedIn = true;
-    if (user.email) state.profile.email = user.email.slice(0, 120);
-    const resolvedName = (
-      user.user_metadata?.display_name ||
-      user.user_metadata?.full_name ||
-      user.user_metadata?.name ||
-      (state.profile.name && state.profile.name !== 'Guest learner' ? state.profile.name : '') ||
-      user.email?.split('@')[0] ||
-      'Learner'
-    ).slice(0, 40);
-    state.profile.name = resolvedName;
-    state.profile.avatar = initials(resolvedName);
-    persist();
-  };
+function handleSignedOut() {
+  if (!cloudSession && !accountSessionUserId) return;
+  cloudSession = null;
+  cloudSyncReady = false;
+  accountSessionUserId = '';
+  guestCleanupPendingUserId = '';
+  cloudSyncPending = false;
+  if (cloudSyncTimer) window.clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = null;
+  const guestDataExists = hasStoredState(storageKey);
+  state = loadState(storageKey);
+  state.profile.signedIn = false;
+  if (!guestDataExists && !state.history.length) {
+    state.profile.name = 'Guest learner';
+    state.profile.email = '';
+  }
+  if (guestDataExists) persist();
+  render();
+}
+function hasStoredState(key) {
+  try { return localStorage.getItem(key) !== null; }
+  catch (error) {
+    console.error('Unable to inspect saved Atlas Learn progress.', error);
+    return false;
+  }
+}
+const syncUserSession = (user) => {
+  if (!user) return;
+  state.profile.signedIn = true;
+  if (user.email) state.profile.email = user.email.slice(0, 120);
+  const resolvedName = (
+    user.user_metadata?.display_name ||
+    user.user_metadata?.full_name ||
+    user.user_metadata?.name ||
+    (state.profile.name && state.profile.name !== 'Guest learner' ? state.profile.name : '') ||
+    user.email?.split('@')[0] ||
+    'Learner'
+  ).slice(0, 40);
+  state.profile.name = resolvedName;
+  state.profile.avatar = initials(resolvedName);
+};
+async function deleteMyLearningData() {
+  const userId = cloudSession?.user?.id;
+  if (!userId) {
+    showToast('Sign in before deleting account progress.', 'warning');
+    return;
+  }
+  if (accountSessionPromise) await accountSessionPromise;
+  if (!cloudSyncReady) {
+    showToast('Wait until your account is connected before deleting learning data.', 'warning');
+    return;
+  }
+  if (!window.confirm('Delete your saved Atlas Learn profile, quiz history, progress, streaks, preferences, achievements, certificates, and AI conversations from this account? This cannot be undone. Your sign-in account and any subscription record will remain.')) return;
+  const syncWasReady = cloudSyncReady;
+  cloudSyncReady = false;
+  if (cloudSyncTimer) window.clearTimeout(cloudSyncTimer);
+  cloudSyncTimer = null;
+  if (cloudSyncPromise) await cloudSyncPromise;
+  let result;
+  try {
+    result = await window.AtlasCloud.deleteMyLearningData();
+  } catch (error) {
+    cloudSyncReady = syncWasReady;
+    showToast(error?.message || 'Your Atlas Learn data could not be deleted. Nothing was removed locally.', 'warning');
+    return;
+  }
+  if (result.error) {
+    cloudSyncReady = syncWasReady;
+    showToast(result.error.message || 'Your Atlas Learn data could not be deleted. Nothing was removed locally.', 'warning');
+    return;
+  }
+  try {
+    localStorage.removeItem(storageKey);
+    localStorage.removeItem(accountCacheKey(userId));
+  } catch (error) {
+    console.error('Atlas Learn data was deleted from Supabase, but local cache cleanup failed.', error);
+    showToast('Your account data was deleted, but this browser could not clear its saved cache.', 'warning');
+  }
+  cloudSyncPending = false;
+  cloudSyncReady = false;
+  guestCleanupPendingUserId = '';
+  accountSessionUserId = '';
+  const signOutResult = await window.AtlasCloud.signOut();
+  if (signOutResult.error) {
+    showToast('Your learning data was deleted. Sign out manually to finish clearing this session.', 'warning');
+  } else {
+    cloudSession = null;
+    state = structuredClone(defaultState);
+    state.profile.signedIn = false;
+    state.profile.name = 'Guest learner';
+    navigate('home');
+    showToast('Your Atlas Learn learning data has been deleted.', 'success');
+  }
+  render();
+}
+async function handleAuthenticatedSession(user, force = false) {
+  if (!user?.id) return;
+  if (accountSessionUserId && accountSessionUserId !== user.id) {
+    cloudSyncReady = false;
+    cloudSyncPending = false;
+    guestCleanupPendingUserId = '';
+    if (cloudSyncTimer) window.clearTimeout(cloudSyncTimer);
+    cloudSyncTimer = null;
+    state = loadState(storageKey);
+    accountSessionUserId = '';
+  }
+  cloudSession = { ...(cloudSession || {}), user };
+  if (!force && cloudSyncReady && accountSessionUserId === user.id) return;
+  if (accountSessionPromise) return accountSessionPromise;
+  const originalState = structuredClone(state);
+  let accountCache = null;
+  accountSessionPromise = (async () => {
+    accountCache = (() => {
+      try {
+        return localStorage.getItem(accountCacheKey(user.id)) === null ? null : loadState(accountCacheKey(user.id));
+      } catch (error) {
+        console.error('Unable to read the cached Atlas Learn account state.', error);
+        return null;
+      }
+    })();
+    const snapshotResult = await window.AtlasCloud.loadAccountSnapshot();
+    if (snapshotResult.error) {
+      if (!hasStoredState(storageKey) && accountCache) {
+        state = accountCache;
+        state.profile.signedIn = true;
+        cloudSyncReady = true;
+        accountSessionUserId = user.id;
+        persist();
+        render();
+        showToast('You are offline. Showing the saved account cache; cloud changes will sync when reconnected.', 'warning');
+        return;
+      }
+      throw new Error(snapshotResult.error.message || 'Your account progress could not be loaded.');
+    }
 
+    let candidate = stateFromAccountSnapshot(snapshotResult.data, user);
+    if (accountCache) candidate = combineAccountStates(candidate, accountCache);
+    const guestDataExists = hasStoredState(storageKey);
+    if (guestDataExists) {
+      const latestGuestState = loadState(storageKey);
+      candidate = combineAccountStates(candidate, latestGuestState);
+    }
+    state = candidate;
+    syncUserSession(user);
+    await window.AtlasAccountSync.mergeGuestState(
+      structuredClone(state),
+      localInstallId,
+      batch => window.AtlasCloud.mergeGuestProgress(batch, user.id),
+      batchIds => window.AtlasCloud.confirmGuestProgress(batchIds, user.id)
+    );
+    cloudSyncReady = true;
+    accountSessionUserId = user.id;
+    guestCleanupPendingUserId = guestDataExists ? user.id : '';
+    if (!guestDataExists) {
+      try { localStorage.setItem(accountCacheKey(user.id), JSON.stringify(state)); }
+      catch (error) { console.error('Could not write the offline account cache.', error); }
+    }
+    persist();
+    render();
+    if (guestDataExists) showToast('Your guest progress is synced to your Atlas Learn account.', 'success');
+  })().catch(error => {
+    console.error('Atlas Learn account restore or guest merge failed.', error);
+    cloudSyncReady = false;
+    cloudSyncPending = false;
+    if (hasStoredState(storageKey)) state = loadState(storageKey);
+    else if (accountCache) state = accountCache;
+    else state = originalState;
+    state.profile.signedIn = true;
+    render();
+    showToast(`Your progress is still saved locally. Account sync failed: ${error.message}`, 'warning');
+  }).finally(() => {
+    accountSessionPromise = null;
+  });
+  return accountSessionPromise;
+}
+if (window.AtlasCloud?.isConfigured?.()) {
   window.AtlasCloud.authReady.then(({ data, error }) => {
     cloudSession = data?.session || null;
     cloudAuthReady = true;
     if (error) aiLastError = 'Your secure session could not be restored. Please sign in again.';
     if (cloudSession?.user) {
-      syncUserSession(cloudSession.user);
+      handleAuthenticatedSession(cloudSession.user);
     }
     render();
   });
   cloudAuthSubscription = window.AtlasCloud.onAuthStateChange((event, session) => {
-    cloudSession = session || null;
     cloudAuthReady = true;
     if (session?.user) {
-      syncUserSession(session.user);
-    } else if (event === 'SIGNED_OUT' || (!session && state.profile.signedIn)) {
-      state.profile.signedIn = false;
-      persist();
+      handleAuthenticatedSession(session.user);
+    } else if (event === 'SIGNED_OUT') {
+      handleSignedOut();
     }
     render();
   });
 } else {
   cloudAuthReady = true;
 }
+window.addEventListener('online', () => {
+  if (cloudSession?.user && !cloudSyncReady) handleAuthenticatedSession(cloudSession.user, true);
+  else if (cloudSyncReady) syncAccountSnapshot();
+});
 let hasSavedState = false;
 try {
   hasSavedState = localStorage.getItem(storageKey) !== null;
