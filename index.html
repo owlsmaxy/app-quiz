@@ -38,9 +38,21 @@
 
 <body>
   <div class="app-loading" id="app-loading" role="status" aria-live="polite">
-    <span class="loading-brand">Atlas Learn</span>
-    <div class="loading-skeleton" aria-hidden="true"><i></i><i></i><i></i></div>
-    <p>Loading your learning space…</p>
+    <div class="intro-brand" aria-hidden="true"><span class="intro-brand-mark">✦</span><span>APP QUIZ</span></div>
+    <section class="intro-terminal" aria-label="App Quiz startup">
+      <div class="intro-terminal-bar" aria-hidden="true">
+        <i></i><i></i><i></i><span>~/app-quiz — welcome</span>
+      </div>
+      <div class="intro-terminal-screen">
+        <p class="intro-line"><span>&gt;</span><span id="intro-line-1"></span></p>
+        <p class="intro-line"><span>&gt;</span><span id="intro-line-2"></span></p>
+        <p class="intro-line"><span>&gt;</span><span id="intro-line-3"></span></p>
+        <p class="intro-line intro-ready" id="intro-ready"></p>
+        <div class="intro-welcome" id="intro-welcome"></div>
+        <p class="intro-tagline" id="intro-tagline"></p>
+      </div>
+    </section>
+    <div class="intro-footer"><span id="intro-state">INITIALIZING</span><span class="intro-progress"><i id="intro-progress-fill"></i></span><span>READY TO LEARN</span></div>
     <p class="loading-waking" id="loading-waking" hidden>Waking up Atlas Learn… this can take a few seconds.</p>
   </div>
   <noscript><div class="noscript-message"><strong>Atlas Learn needs JavaScript to run quizzes.</strong><br>Enable JavaScript in your browser and reload this page. Your saved learning data stays on this device.</div></noscript>
