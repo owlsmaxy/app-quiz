@@ -2403,11 +2403,12 @@ function educationTextbookTopicPage(selected, textbook) {
   const course = topic.course || {};
   const lessons = topic.lessons || [];
   const questions = topic.practiceQuestions || [];
-  const questionMarkup = questions.length ? questions.map((question, index) =>
-    '<details class="textbook-question"><summary><span class="textbook-section-number">Q' + (index + 1) + '</span><strong>' + escapeHTML(question.prompt) + '</strong></summary><div class="textbook-question-body">' +
-    (Array.isArray(question.options) && question.options.length ? '<ol type="A">' + question.options.map(option => '<li>' + escapeHTML(option) + '</li>').join('') + '</ol>' : '') +
-    '<details class="textbook-answer"><summary>Show answer and explanation</summary><p><strong>Answer:</strong> ' + escapeHTML(question.answer) + '</p><p>' + escapeHTML(question.explanation || '') + '</p></details></div></details>'
-  ).join('') : '<p class="textbook-side-note">Practice questions have not yet been added to this section.</p>';
+  const questionMarkup = questions.length ? questions.map((question, index) => {
+    const options = Array.isArray(question.options) ? question.options : [];
+    return '<section class="textbook-question" data-textbook-question data-correct-answer="' + escapeHTML(question.answer) + '" data-answer-explanation="' + escapeHTML(question.explanation || '') + '"><div class="textbook-question-prompt"><span class="textbook-section-number">Q' + (index + 1) + '</span><strong>' + escapeHTML(question.prompt) + '</strong></div><div class="textbook-question-body">' +
+      (options.length ? options.map((option, optionIndex) => '<label class="textbook-answer-option"><input type="radio" name="textbook-' + escapeHTML(question.id || (topic.id + '-' + index)) + '" value="' + escapeHTML(option) + '"><span>' + String.fromCharCode(65 + optionIndex) + '. ' + escapeHTML(option) + '</span></label>').join('') : '<p class="textbook-side-note">Write your answer in your notebook, then reveal the worked answer below.</p>') +
+      '<button type="button" class="secondary-button textbook-check-answer" data-textbook-check>Check answer</button><p class="textbook-feedback" data-textbook-feedback aria-live="polite" hidden></p><details class="textbook-answer"><summary>Show worked answer</summary><p><strong>Answer:</strong> ' + escapeHTML(question.answer) + '</p><p>' + escapeHTML(question.explanation || '') + '</p></details></div></section>';
+  }).join('') : '<p class="textbook-side-note">Practice questions have not yet been added to this section.</p>';
   const lessonMarkup = lessons.length ? lessons.map((lesson, index) =>
     '<section class="textbook-note-section"><span class="textbook-note-label">' + String(index + 1).padStart(2, '0') + ' · STUDY NOTE</span><h3>' + escapeHTML(lesson.title) + '</h3><p>' + escapeHTML(lesson.content) + '</p></section>'
   ).join('') : '<section class="textbook-note-section"><h3>Study notes</h3><p>Detailed notes for this section are still being prepared. The topic outline is available above.</p></section>';
@@ -5208,6 +5209,24 @@ function bindPageInteractions() {
     educationCatalogueTopicId = topic.id;
     educationStage = 'catalogue-topic';
     render();
+  }));
+  document.querySelectorAll('[data-textbook-check]').forEach(button => button.addEventListener('click', () => {
+    const question = button.closest('[data-textbook-question]');
+    const feedback = question?.querySelector('[data-textbook-feedback]');
+    const selectedAnswer = question?.querySelector('input[type="radio"]:checked');
+    if (!question || !feedback) return;
+    if (!selectedAnswer) {
+      feedback.textContent = 'Choose an answer first, then check it.';
+      feedback.hidden = false;
+      feedback.dataset.result = 'pending';
+      return;
+    }
+    const correct = selectedAnswer.value === question.dataset.correctAnswer;
+    feedback.textContent = correct
+      ? 'Correct! ' + (question.dataset.answerExplanation || '')
+      : 'Not quite. Review the worked answer below and try another question.';
+    feedback.hidden = false;
+    feedback.dataset.result = correct ? 'correct' : 'incorrect';
   }));
   document.querySelectorAll('[data-back-to-education-textbook]').forEach(button => button.addEventListener('click', () => {
     educationCatalogueTopicId = '';
