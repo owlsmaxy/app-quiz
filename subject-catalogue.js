@@ -1320,24 +1320,23 @@
 
   function installTextbookMath(subjectId, parts) {
     const target = disciplines.flatMap(item => item.subjects).find(item => item.id === subjectId);
-    if (!target) return;
-    let chapterIndex = 0;
+    if (!target || !Array.isArray(parts)) return;
     target.specializations = parts.map((part, partIndex) => {
+      // Each blueprint part is a textbook chapter; part[2] contains its sections.
       const partId = `atlas-${subjectId}-part-${partIndex + 1}`;
-      const chapters = part[2].map((chapter) => {
-        chapterIndex += 1;
-        const chapterId = `atlas-${subjectId}-chapter-${chapterIndex}`;
-        const sections = chapter[2].map((section, sectionIndex) => {
-          const sectionId = `atlas-${subjectId}-section-${chapterIndex}-${sectionIndex + 1}`;
-          const lessonId = `${sectionId}-note`;
-          const note = `${section[1]}\n\nWorked example\n${section[2]}\n\nCheck your understanding: identify the rule used in the example, then try changing one of the given values.`;
-          return subtopic(sectionId, chapterId, section[0], section[1], [
-            lesson(lessonId, sectionId, `${section[0]} — explanation and worked example`, note)
-          ], []);
-        });
-        return course(chapterId, partId, chapter[0], chapter[1], sections);
+      const chapterId = `atlas-${subjectId}-chapter-${partIndex + 1}`;
+      const sections = (Array.isArray(part?.[2]) ? part[2] : []).map((section, sectionIndex) => {
+        const sectionId = `atlas-${subjectId}-section-${partIndex + 1}-${sectionIndex + 1}`;
+        const lessonId = `${sectionId}-note`;
+        const explanation = String(section?.[1] || 'Study this concept step by step.');
+        const example = String(section?.[2] || 'Work through a simple example using the concept.');
+        const note = `${explanation}\n\nWorked example\n${example}\n\nCheck your understanding: identify the rule used in the example, then try changing one of the given values.`;
+        return subtopic(sectionId, chapterId, String(section?.[0] || `Section ${sectionIndex + 1}`), explanation, [
+          lesson(lessonId, sectionId, `${section?.[0] || 'Section'} — explanation and worked example`, note)
+        ], []);
       });
-      return specialization(partId, subjectId, part[0], part[1], chapters);
+      const chapter = course(chapterId, partId, String(part?.[0] || `Chapter ${partIndex + 1}`), String(part?.[1] || ''), sections);
+      return specialization(partId, subjectId, String(part?.[0] || `Chapter ${partIndex + 1}`), String(part?.[1] || ''), [chapter]);
     });
   }
 
