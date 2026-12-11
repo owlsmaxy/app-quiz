@@ -6856,3 +6856,40 @@ button:not(.switch) {
 .theme-light .sidebar :is(.sidebar-bottom, .sidebar-user, .nav-separator) {
   border-color: #24415F !important;
 }
+
+
+/* SIDEBAR BRAND MATCH — same blue as the Start Learning button, in both themes */
+.theme-dark .sidebar,
+.theme-light .sidebar {
+  background: #1769E0 !important;
+  border-right-color: #1769E0 !important;
+  color: #000000 !important;
+}
+.theme-dark .sidebar :is(.brand-name, .nav-caption, .nav-item,
+  .sidebar-user-copy strong, .sidebar-user-copy span,
+  .sidebar-premium strong, .sidebar-premium > span,
+  .sidebar-premium-link, .premium-sparkle),
+.theme-light .sidebar :is(.brand-name, .nav-caption, .nav-item,
+  .sidebar-user-copy strong, .sidebar-user-copy span,
+  .sidebar-premium strong, .sidebar-premium > span,
+  .sidebar-premium-link, .premium-sparkle) {
+  color: #000000 !important;
+}
+.theme-dark .sidebar .nav-item:hover,
+.theme-light .sidebar .nav-item:hover,
+.theme-dark .sidebar .nav-item.active,
+.theme-light .sidebar .nav-item.active {
+  color: #000000 !important;
+  background: #258BFF !important;
+  border-color: #000000 !important;
+}
+.theme-dark .sidebar .sidebar-premium,
+.theme-light .sidebar .sidebar-premium {
+  color: #000000 !important;
+  background: #258BFF !important;
+  border-color: #000000 !important;
+}
+.theme-dark .sidebar :is(.sidebar-bottom, .sidebar-user, .nav-separator),
+.theme-light .sidebar :is(.sidebar-bottom, .sidebar-user, .nav-separator) {
+  border-color: rgba(0, 0, 0, 0.25) !important;
+}
