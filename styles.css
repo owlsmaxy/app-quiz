@@ -5135,3 +5135,249 @@ html.reduce-motion {
     --shadow-card: 0 12px 28px rgba(2, 6, 23, .3);
   }
 }
+
+.engagement-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0 0 24px;
+}
+
+.engagement-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px;
+}
+
+.engagement-card[hidden] {
+  display: none;
+}
+
+.engagement-card h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.engagement-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.engagement-card button {
+  min-height: 44px;
+  margin-top: auto;
+}
+
+.engagement-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--muted);
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+}
+
+.engagement-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--purple);
+  background: color-mix(in srgb, var(--purple) 12%, var(--surface));
+  border-radius: 12px;
+  font-size: 1.15rem;
+}
+
+.goal-ring {
+  display: grid;
+  width: 112px;
+  height: 112px;
+  align-self: center;
+  place-items: center;
+  background: conic-gradient(var(--purple) var(--goal-progress), var(--line) 0);
+  border-radius: 50%;
+}
+
+.goal-ring > div {
+  display: grid;
+  width: 88px;
+  height: 88px;
+  place-content: center;
+  text-align: center;
+  background: var(--surface);
+  border-radius: 50%;
+}
+
+.goal-ring strong {
+  font-size: 1.45rem;
+  line-height: 1.15;
+}
+
+.goal-ring span,
+.engagement-number small,
+.freeze-status {
+  color: var(--muted);
+  font-size: .76rem;
+  font-weight: 600;
+}
+
+.engagement-number {
+  font-size: 2rem;
+}
+
+.weekly-subjects {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+.weekly-subjects strong {
+  color: var(--text);
+}
+
+.settings-layout {
+  display: grid;
+  gap: 16px;
+}
+
+.settings-card {
+  min-width: 0;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow-card);
+}
+
+.settings-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.settings-card-head h3 {
+  margin: 0 0 4px;
+}
+
+.settings-card-head p,
+.setting-row p {
+  margin: 0;
+  color: var(--muted);
+  font-size: .84rem;
+  line-height: 1.45;
+}
+
+.settings-card-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--purple);
+  background: color-mix(in srgb, var(--purple) 12%, var(--surface));
+  border-radius: 14px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+.setting-row > div:first-child {
+  min-width: 0;
+}
+
+.setting-row > input:not([type="checkbox"]) {
+  width: min(190px, 42%);
+  min-height: 44px;
+}
+
+.setting-row label {
+  cursor: pointer;
+}
+
+.setting-row .switch {
+  width: 52px;
+  min-width: 52px;
+  height: 44px;
+  flex: 0 0 auto;
+}
+
+.engagement-toggle-list {
+  margin-top: 10px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
+
+.settings-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.settings-form-actions :is(button, input) {
+  min-height: 44px;
+}
+
+.exam-settings-card .form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.engagement-settings-card[aria-busy="true"],
+.exam-settings-card[aria-busy="true"] {
+  opacity: .7;
+  pointer-events: none;
+}
+
+@media (max-width: 1050px) {
+  .engagement-dashboard-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .engagement-dashboard-grid,
+  .exam-settings-card .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .engagement-card,
+  .settings-card {
+    padding: 17px;
+  }
+
+  .setting-row {
+    align-items: flex-start;
+  }
+
+  .setting-row > input:not([type="checkbox"]) {
+    width: 42%;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .goal-ring.complete {
+    animation: goal-complete 700ms ease-out both;
+  }
+
+  @keyframes goal-complete {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.045); }
+    100% { transform: scale(1); }
+  }
+}

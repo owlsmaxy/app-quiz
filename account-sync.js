@@ -46,6 +46,16 @@
         education,
         theme: ['system', 'light', 'dark'].includes(settings.theme) ? settings.theme : 'system',
         font_size: Math.min(18, Math.max(14, Number(settings.fontSize) || 15)),
+        daily_goal: Math.min(50, Math.max(5, Math.round(Number(settings.dailyGoal) || 10))),
+        automation_continue: settings.automationContinue !== false,
+        automation_goal: settings.automationGoal !== false,
+        automation_streak: settings.automationStreak !== false,
+        automation_challenge: settings.automationChallenge !== false,
+        automation_review: settings.automationReview !== false,
+        automation_recommendation: settings.automationRecommendation !== false,
+        automation_weekly: settings.automationWeekly !== false,
+        automation_exam: settings.automationExam !== false,
+        automation_badges: settings.automationBadges !== false,
         sound: Boolean(settings.sound),
         voice_feedback: Boolean(settings.voiceFeedback),
         feedback_muted: Boolean(settings.feedbackMuted),
@@ -63,6 +73,11 @@
           activeDates: Array.isArray(stats.activeDates) ? stats.activeDates.slice(-60) : [],
           completedChallenges: Array.isArray(stats.completedChallenges) ? stats.completedChallenges.slice(-100) : []
         },
+        daily_challenge_attempts: Array.isArray(state.dailyChallengeAttempts) ? state.dailyChallengeAttempts.slice(-100) : [],
+        pending_validated_attempts: Array.isArray(state.pendingValidatedAttempts)
+          ? state.pendingValidatedAttempts.filter(attempt => !attempt.dailyChallenge).slice(-100)
+          : [],
+        local_badges: Array.isArray(state.localBadges) ? state.localBadges.slice(-100) : [],
         topic_performance: topicPerformance,
         topic_completions: Array.isArray(state.topicCompletions) ? state.topicCompletions.slice(-100) : [],
         certificates: Array.isArray(state.certificates) ? state.certificates.slice(-30) : []
@@ -98,6 +113,9 @@
           metadata: detail.metadata || {},
           questions: detail.questions || [],
           answers: detail.answers || []
+        } : Array.isArray(entry.quizAnswers) ? {
+          quiz_answers: entry.quizAnswers.slice(0, 200),
+          mode: 'standard'
         } : []
       };
     }).filter(Boolean);
@@ -124,13 +142,18 @@
   }
 
   function makeNotificationPreferences(state) {
+    const settings = state.settings || {};
     return {
-      daily_reminder_enabled: Boolean(state.settings?.notifications),
-      reminder_time: '18:00',
+      daily_goal: Math.min(50, Math.max(5, Math.round(Number(settings.dailyGoal) || 10))),
+      daily_reminder_enabled: Boolean(settings.notifications),
+      reminder_time: String(settings.reminderTime || '18:00'),
       timezone: 'Africa/Nairobi',
-      quiet_start: '21:00',
-      quiet_end: '08:00',
-      weekly_email_enabled: false
+      quiet_start: String(settings.quietStart || '21:00'),
+      quiet_end: String(settings.quietEnd || '08:00'),
+      weekly_email_enabled: Boolean(settings.emailNotifications),
+      in_app_enabled: settings.inAppNotifications !== false,
+      push_enabled: Boolean(settings.pushNotifications),
+      email_enabled: Boolean(settings.emailNotifications)
     };
   }
 
@@ -182,6 +205,7 @@
     makeAttempts,
     makeQuestionStats,
     makeStreaks,
+    makeNotificationPreferences,
     makeMergeBatches,
     mergeGuestState
   });

@@ -32,6 +32,9 @@ test('only server grading RPCs can create verified attempts and stats', () => {
   assert.match(migration, /create or replace function public\.complete_validated_quiz\([\s\S]+?quiz_key\.correct_answers\[item_index\]/i);
   assert.match(migration, /if existing_attempt\.verified then[\s\S]+?update public\.quiz_attempts set[\s\S]+?verified = true/i);
   assert.match(migration, /create or replace function public\.complete_daily_challenge\([\s\S]+?get_daily_challenge\(\)/i);
+  assert.match(migration, /complete_daily_challenge\(p_answers jsonb, p_challenge_date date\)[\s\S]+?p_challenge_date is distinct from today/i);
+  assert.match(migration, /answer = 'null'::jsonb then\s+raise exception 'Every quiz question must be answered'/i);
+  assert.match(migration, /p_answers -> answer_index = 'null'::jsonb then\s+raise exception 'Every daily challenge question must be answered'/i);
   assert.match(migration, /p_activity_date - 2[\s\S]+?streak_freeze_usage/i);
   assert.match(migration, /on conflict \(user_id, achievement_id\) do nothing/i);
 });
@@ -41,5 +44,5 @@ test('server summary reads verified activity and account deletion includes Phase
   for (const table of ['daily_challenges', 'streak_freeze_usage', 'exam_plans']) {
     assert.match(migration, new RegExp(`delete from public\\.${table} where`, 'i'));
   }
-  assert.match(migration, /rollback:[\s\S]+?drop the four Phase 3 tables/i);
+  assert.match(migration, /rollback[\s\S]+?engagement_quiz_keys,[\s\S]+?daily_challenges,[\s\S]+?streak_freeze_usage,[\s\S]+?exam_plans/i);
 });

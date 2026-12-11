@@ -91,15 +91,102 @@
     if (result.error) return result;
     return result.api.from('account_merge_batches').select('batch_id').in('batch_id', batchIds);
   }
+  async function completeValidatedQuiz(quizId, answers, clientId, durationSeconds, expectedUserId) {
+    const result = await ensureExpectedUser(expectedUserId);
+    if (result.error) return result;
+    return result.api.rpc('complete_validated_quiz', {
+      p_quiz_id: quizId,
+      p_answers: answers,
+      p_client_id: clientId,
+      p_duration_seconds: durationSeconds
+    });
+  }
+  async function getDailyChallenge(expectedUserId) {
+    const result = await ensureExpectedUser(expectedUserId);
+    if (result.error) return result;
+    return result.api.rpc('get_daily_challenge');
+  }
+  async function completeDailyChallenge(answers, challengeDate, expectedUserId) {
+    const result = await ensureExpectedUser(expectedUserId);
+    if (result.error) return result;
+    return result.api.rpc('complete_daily_challenge', { p_answers: answers, p_challenge_date: challengeDate });
+  }
+  async function loadEngagementSummary(expectedUserId) {
+    const result = await ensureExpectedUser(expectedUserId);
+    if (result.error) return result;
+    return result.api.rpc('get_engagement_summary');
+  }
+  async function saveEngagementPreferences(preferences, expectedUserId) {
+    const result = await ensureExpectedUser(expectedUserId);
+    if (result.error) return result;
+    return result.api.from('notification_prefs').upsert({
+      user_id: expectedUserId,
+      daily_goal: Math.min(50, Math.max(5, Math.round(Number(preferences.daily_goal) || 10))),
+      daily_reminder_enabled: Boolean(preferences.daily_reminder_enabled),
+      reminder_time: preferences.reminder_time || '18:00',
+      timezone: 'Africa/Nairobi',
+      quiet_start: preferences.quiet_start || '21:00',
+      quiet_end: preferences.quiet_end || '08:00',
+      weekly_email_enabled: Boolean(preferences.email_enabled),
+      in_app_enabled: Boolean(preferences.in_app_enabled),
+      push_enabled: Boolean(preferences.push_enabled),
+      email_enabled: Boolean(preferences.email_enabled)
+    }, { onConflict: 'user_id' });
+  }
+  async function saveExamPlan(plan, expectedUserId) {
+    const result = await ensureExpectedUser(expectedUserId);
+    if (result.error) return result;
+    if (!plan) return result.api.from('exam_plans').delete().eq('user_id', expectedUserId);
+    return result.api.from('exam_plans').upsert({
+      user_id: expectedUserId,
+      subject: String(plan.subject || '').trim().slice(0, 120),
+      exam_date: plan.examDate,
+      daily_target: Math.min(50, Math.max(5, Math.round(Number(plan.dailyTarget) || 10))),
+      target_questions: Math.min(2000, Math.max(5, Math.round(Number(plan.targetQuestions) || 100))),
+      topics: Array.isArray(plan.topics) ? plan.topics.slice(0, 100) : []
+    }, { onConflict: 'user_id' });
+  }
+  async function exportMyData(expectedUserId) {
+    const result = await ensureExpectedUser(expectedUserId);
+    if (result.error) return result;
+    const api = result.api;
+    const [profile, attempts, questionStats, streaks, preferences, challenges, badges, examPlan] = await Promise.all([
+      api.from('profiles').select('id,display_name,country_code,preferences,learning_state').maybeSingle(),
+      api.from('quiz_attempts').select('quiz_id,title,category,score,total_questions,completed_at,verified').order('completed_at', { ascending: false }).limit(1000),
+      api.from('question_stats').select('question_id,attempts,correct,incorrect,verified,last_answered_at,next_review_at').limit(5000),
+      api.from('streaks').select('activity_date,activity_count,verified').order('activity_date', { ascending: false }).limit(1000),
+      api.from('notification_prefs').select('daily_goal,daily_reminder_enabled,reminder_time,timezone,quiet_start,quiet_end,in_app_enabled,push_enabled,email_enabled').maybeSingle(),
+      api.from('daily_challenges').select('challenge_date,score,completed_at').order('challenge_date', { ascending: false }).limit(1000),
+      api.from('user_achievements').select('earned_at,achievements(slug,name,description)').limit(500),
+      api.from('exam_plans').select('subject,exam_date,daily_target,target_questions,topics,updated_at').maybeSingle()
+    ]);
+    const failed = [profile, attempts, questionStats, streaks, preferences, challenges, badges, examPlan].find(item => item.error);
+    if (failed) return { error: failed.error };
+    return {
+      data: {
+        profile: profile.data,
+        attempts: attempts.data || [],
+        questionStats: questionStats.data || [],
+        streaks: streaks.data || [],
+        preferences: preferences.data,
+        dailyChallenges: challenges.data || [],
+        badges: badges.data || [],
+        examPlan: examPlan.data
+      },
+      error: null
+    };
+  }
   async function loadAccountSnapshot() {
     const api = await requireClient();
     if (api.error) return api;
     const results = await Promise.all([
       api.from('profiles').select('id,display_name,avatar_url,country_code,preferences,learning_state').maybeSingle(),
       api.from('quiz_attempts').select('client_id,quiz_id,title,category,score,total_questions,duration_seconds,xp,premium_quiz,answers,completed_at,verified').order('completed_at', { ascending: false }).limit(500),
-      api.from('question_stats').select('source_id,question_id,attempts,correct,incorrect').limit(2000),
+      api.from('question_stats').select('source_id,question_id,attempts,correct,incorrect,verified,correct_streak,review_interval_days,last_answered_at,next_review_at').eq('verified', true).limit(2000),
       api.from('streaks').select('source_id,activity_date,activity_count,verified').order('activity_date', { ascending: false }).limit(400),
-      api.from('notification_prefs').select('daily_reminder_enabled,reminder_time,timezone,quiet_start,quiet_end,weekly_email_enabled').maybeSingle()
+      api.from('notification_prefs').select('daily_goal,daily_reminder_enabled,reminder_time,timezone,quiet_start,quiet_end,weekly_email_enabled,in_app_enabled,push_enabled,email_enabled').maybeSingle(),
+      api.rpc('get_engagement_summary'),
+      api.from('daily_challenges').select('challenge_date,score,completed_at').order('challenge_date', { ascending: false }).limit(100)
     ]);
     const failed = results.find(result => result.error);
     if (failed) return { error: failed.error };
@@ -109,7 +196,9 @@
         attempts: results[1].data || [],
         questionStats: results[2].data || [],
         streaks: results[3].data || [],
-        notificationPreferences: results[4].data
+        notificationPreferences: results[4].data,
+        engagementSummary: results[5].data || null,
+        dailyChallenges: results[6].data || []
       },
       error: null
     };
@@ -140,6 +229,13 @@
     signInWithGitHub,
     resetPassword,
     signOut,
+    completeValidatedQuiz,
+    getDailyChallenge,
+    completeDailyChallenge,
+    loadEngagementSummary,
+    saveEngagementPreferences,
+    saveExamPlan,
+    exportMyData,
     mergeGuestProgress,
     confirmGuestProgress,
     loadAccountSnapshot,

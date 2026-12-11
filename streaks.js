@@ -44,7 +44,7 @@
     let cursor = active.has(today) ? today : yesterday;
 
     while (cursor && (active.has(cursor) || (() => {
-      const week = weekKey(cursor);
+      const week = weekKey(today);
       if (freezeApplied || used.has(week) || !active.has(shiftDay(cursor, -1))) return false;
       freezeApplied = true;
       freezeDate = cursor;

@@ -134,7 +134,14 @@ const defaultState = {
       facultyId: '', programmeId: '', academicYearId: '', semesterId: '', subjectId: '', topicId: ''
     }
   },
-  settings: { theme: 'system', font: 'System', fontSize: 15, notifications: false, sound: false, voiceFeedback: false, feedbackMuted: false, reducedMotion: false, quizHintsDismissed: false },
+  settings: {
+    theme: 'system', font: 'System', fontSize: 15, notifications: false, dailyGoal: 10,
+    reminderTime: '18:00', quietStart: '21:00', quietEnd: '08:00',
+    inAppNotifications: true, pushNotifications: false, emailNotifications: false,
+    automationContinue: true, automationGoal: true, automationStreak: true, automationChallenge: true,
+    automationReview: true, automationRecommendation: true, automationWeekly: true, automationExam: true, automationBadges: true,
+    sound: false, voiceFeedback: false, feedbackMuted: false, reducedMotion: false, quizHintsDismissed: false
+  },
   stats: { xp: 0, points: 0, quizzes: 0, correct: 0, streak: 0, lastActiveDate: '', activeDates: [], completedChallenges: [] },
   history: [],
   certificates: [],
@@ -142,9 +149,19 @@ const defaultState = {
   quizAttempts: [],
   questionStats: {},
   questionStatsLocal: {},
+  reviewSchedule: {},
+  verifiedQuestionStats: {},
+  verifiedActivityDates: [],
   topicPerformance: {},
   membershipUsage: { month: '', quizzesStarted: 0 },
-  topicCompletions: []
+  topicCompletions: [],
+  engagementSummary: null,
+  dailyChallengeAttempts: [],
+  pendingValidatedAttempts: [],
+  localBadges: [],
+  localBadges: [],
+  examPlan: null,
+  streakFreezeWeeks: []
 };
 
 function loadState(sourceKey = storageKey) {
@@ -166,10 +183,20 @@ function loadState(sourceKey = storageKey) {
       questionStatsLocal: saved.questionStatsLocal && typeof saved.questionStatsLocal === 'object'
         ? saved.questionStatsLocal
         : (saved.questionStats && typeof saved.questionStats === 'object' ? saved.questionStats : {}),
+      reviewSchedule: saved.reviewSchedule && typeof saved.reviewSchedule === 'object' ? saved.reviewSchedule : {},
+      verifiedQuestionStats: saved.verifiedQuestionStats && typeof saved.verifiedQuestionStats === 'object' ? saved.verifiedQuestionStats : {},
+      verifiedActivityDates: Array.isArray(saved.verifiedActivityDates) ? saved.verifiedActivityDates : [],
       topicPerformance: saved.topicPerformance && typeof saved.topicPerformance === 'object' ? saved.topicPerformance : {},
       membershipUsage: saved.membershipUsage && typeof saved.membershipUsage === 'object'
         ? saved.membershipUsage : structuredClone(defaultState.membershipUsage),
-      topicCompletions: Array.isArray(saved.topicCompletions) ? saved.topicCompletions : []
+      topicCompletions: Array.isArray(saved.topicCompletions) ? saved.topicCompletions : [],
+      engagementSummary: saved.engagementSummary && typeof saved.engagementSummary === 'object' ? saved.engagementSummary : null,
+      dailyChallengeAttempts: Array.isArray(saved.dailyChallengeAttempts) ? saved.dailyChallengeAttempts : [],
+      pendingValidatedAttempts: Array.isArray(saved.pendingValidatedAttempts) ? saved.pendingValidatedAttempts : [],
+      localBadges: Array.isArray(saved.localBadges) ? saved.localBadges : [],
+      localBadges: Array.isArray(saved.localBadges) ? saved.localBadges : [],
+      examPlan: saved.examPlan && typeof saved.examPlan === 'object' ? saved.examPlan : null,
+      streakFreezeWeeks: Array.isArray(saved.streakFreezeWeeks) ? saved.streakFreezeWeeks.filter(item => /^\d{4}-\d{2}-\d{2}$/.test(item)).slice(-52) : []
     };
     const numberOrDefault = (value, fallback = 0) => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : fallback;
     restored.profile.name = typeof restored.profile.name === 'string' ? restored.profile.name.slice(0, 40) : defaultState.profile.name;
@@ -457,6 +484,94 @@ function scheduleCloudSync() {
     syncAccountSnapshot();
   }, 700);
 }
+async function syncAccountEngagementData(snapshot, expectedUserId) {
+  const preferences = window.AtlasAccountSync.makeNotificationPreferences(snapshot);
+  const preferenceResult = await window.AtlasCloud.saveEngagementPreferences(preferences, expectedUserId);
+  if (preferenceResult?.error) throw new Error(preferenceResult.error.message || 'Your learning preferences could not be saved.');
+  if (snapshot.examPlan?.subject && snapshot.examPlan?.examDate) {
+    const planResult = await window.AtlasCloud.saveExamPlan(snapshot.examPlan, expectedUserId);
+    if (planResult?.error) throw new Error(planResult.error.message || 'Your exam plan could not be saved.');
+  }
+}
+async function verifyPendingAttempts() {
+  if (!cloudSyncReady || !cloudSession?.user?.id) return false;
+  for (const attempt of [...state.pendingValidatedAttempts]) {
+    let response;
+    try {
+      response = attempt.dailyChallenge
+        ? await window.AtlasCloud.completeDailyChallenge(attempt.answers, attempt.challengeDate, cloudSession.user.id)
+        : await window.AtlasCloud.completeValidatedQuiz(
+            attempt.quizId,
+            attempt.answers,
+            attempt.clientId,
+            attempt.durationSeconds,
+            cloudSession.user.id
+          );
+    } catch (error) {
+      console.error('Atlas Learn could not verify a completed quiz.', error);
+      showToast('Your result is saved locally. Server verification will retry when your connection is back.', 'warning');
+      return false;
+    }
+    if (response?.error) {
+      if (attempt.dailyChallenge && response.error.message === 'Challenge date has passed') {
+        state.pendingValidatedAttempts = state.pendingValidatedAttempts.filter(item => item.clientId !== attempt.clientId);
+        persist();
+        showToast('That challenge day has ended. Your guest result remains saved locally, but it was not added to your account streak.', 'warning');
+        continue;
+      }
+      console.warn('Atlas Learn quiz verification was deferred.', response.error);
+      showToast('Your result is saved locally, but server verification is waiting. It will retry when you reconnect.', 'warning');
+      return false;
+    }
+    const result = response?.data;
+    const expectedTotal = attempt.dailyChallenge
+      ? 5
+      : quizzes.find(quiz => quiz.id === attempt.quizId)?.questions.length;
+    const hasValidReceipt = result &&
+      typeof result.attempt_id === 'string' &&
+      Number.isInteger(result.score) &&
+      Number.isInteger(result.total) &&
+      result.total === expectedTotal &&
+      result.score >= 0 &&
+      result.score <= result.total;
+    if (!hasValidReceipt) {
+      console.warn('Atlas Learn received an incomplete quiz verification receipt.', result);
+      showToast('Your result is saved locally, but server verification is incomplete. It will retry later.', 'warning');
+      return false;
+    }
+    const matchingClientAttempt = !attempt.dailyChallenge || !result.duplicate || result.same_answers === true;
+    state.pendingValidatedAttempts = state.pendingValidatedAttempts.filter(item => item.clientId !== attempt.clientId);
+    if (matchingClientAttempt) {
+      const localHistory = state.history.find(item => item.attemptId === attempt.clientId);
+      if (localHistory) {
+        localHistory.correct = Math.max(0, Number(result.score) || 0);
+        localHistory.verified = true;
+      }
+      if (attempt.dailyChallenge) {
+        const existing = state.dailyChallengeAttempts.find(item => (item.date || item.challenge_date) === attempt.challengeDate);
+        if (existing) Object.assign(existing, { score: result.score, verified: true });
+        else state.dailyChallengeAttempts.push({ date: attempt.challengeDate, score: result.score, total: 5, verified: true });
+      }
+      if (result.freeze_applied) {
+        showToast('Your streak freeze was applied automatically. You have one free freeze each week.', 'success');
+      }
+    }
+    const previousBadgeIds = new Set((state.engagementSummary?.badges || []).map(badge => badge.slug));
+    const summaryResponse = await window.AtlasCloud.loadEngagementSummary(cloudSession.user.id);
+    if (!summaryResponse?.error) {
+      state.engagementSummary = summaryResponse.data;
+      const unlocked = (summaryResponse.data?.badges || []).filter(badge => !previousBadgeIds.has(badge.slug));
+      if (unlocked.length && state.settings.automationBadges !== false) showToast(`Badge unlocked: ${unlocked.map(item => item.name).join(', ')}!`, 'success');
+    }
+    else console.warn('The quiz was verified, but engagement insights could not be refreshed.', summaryResponse.error);
+    persist();
+    render();
+    if (!matchingClientAttempt && attempt.dailyChallenge) {
+      showToast('Your account already has today’s completed challenge. The guest result remains in your history.', 'success');
+    }
+  }
+  return true;
+}
 async function syncAccountSnapshot() {
   if (!cloudSyncReady || !cloudSession?.user?.id) return false;
   if (cloudSyncPromise) {
@@ -474,6 +589,8 @@ async function syncAccountSnapshot() {
         batch => window.AtlasCloud.mergeGuestProgress(batch, expectedUserId),
         batchIds => window.AtlasCloud.confirmGuestProgress(batchIds, expectedUserId)
       );
+      await syncAccountEngagementData(snapshot, expectedUserId);
+      await verifyPendingAttempts();
     } while (cloudSyncPending);
     return true;
   })();
@@ -513,7 +630,7 @@ function stateFromAccountSnapshot(snapshot, user) {
   const detailedAttempts = [];
   const history = attempts.map(row => {
     const data = row.answers && typeof row.answers === 'object' && !Array.isArray(row.answers) ? row.answers : {};
-    const hasDetail = Array.isArray(data.questions) && data.questions.length > 0;
+    const hasDetail = Array.isArray(data.questions) && data.questions.length > 0 && Boolean(data.mode);
     if (hasDetail) {
       detailedAttempts.push({
         id: String(data.attempt_id || row.client_id || ''),
@@ -531,15 +648,21 @@ function stateFromAccountSnapshot(snapshot, user) {
       category: String(row.category || ''),
       correct: Math.max(0, Number(row.score) || 0),
       total: Math.max(1, Number(row.total_questions) || 1),
+      answeredCount: Array.isArray(data.questions)
+        ? data.questions.filter(answer => answer?.selected_index !== null && answer?.selected_index !== undefined).length
+        : Number(row.total_questions) || 1,
       xp: Math.max(0, Number(row.xp) || 0),
       premiumQuiz: Boolean(row.premium_quiz),
       date: row.completed_at,
       durationSeconds: row.duration_seconds === null ? null : Math.max(0, Number(row.duration_seconds) || 0),
-      attemptId: String(row.client_id || '')
+      attemptId: String(row.client_id || ''),
+      quizAnswers: Array.isArray(data.quiz_answers) ? data.quiz_answers : undefined,
+      verified: Boolean(row.verified)
     };
   }).filter(entry => Number.isFinite(Date.parse(entry.date))).slice(0, 100);
   const globalQuestionStats = {};
   const localQuestionStats = {};
+  const verifiedQuestionStats = {};
   for (const row of snapshot.questionStats || []) {
     const id = String(row.question_id || '');
     if (!id) continue;
@@ -554,11 +677,22 @@ function stateFromAccountSnapshot(snapshot, user) {
       correct: previous.correct + stats.correct,
       incorrect: previous.incorrect + stats.incorrect
     };
+    if (row.verified) verifiedQuestionStats[id] = {
+      ...stats,
+      correctStreak: Math.max(0, Number(row.correct_streak) || 0),
+      reviewIntervalDays: Number(row.review_interval_days) || 1,
+      lastAnsweredAt: row.last_answered_at || '',
+      nextReviewAt: row.next_review_at || ''
+    };
     if (row.source_id === localInstallId) localQuestionStats[id] = stats;
   }
+  const verifiedActivityDates = [...new Set(
+    (snapshot.streaks || []).filter(row => row.verified).map(row => String(row.activity_date || ''))
+      .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date))
+  )].sort().slice(-400);
   const activeDates = [...new Set([
     ...(Array.isArray(rawStats.activeDates) ? rawStats.activeDates : []),
-    ...(snapshot.streaks || []).map(row => String(row.activity_date || ''))
+    ...verifiedActivityDates
   ].filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date)))].sort().slice(-60);
   const cloudState = {
     ...structuredClone(defaultState),
@@ -582,7 +716,23 @@ function stateFromAccountSnapshot(snapshot, user) {
       feedbackMuted: Boolean(preferences.feedback_muted),
       reducedMotion: Boolean(preferences.reduced_motion),
       quizHintsDismissed: Boolean(preferences.quiz_hints_dismissed),
-      notifications: Boolean(snapshot.notificationPreferences?.daily_reminder_enabled)
+      notifications: Boolean(snapshot.notificationPreferences?.daily_reminder_enabled),
+      dailyGoal: globalThis.AtlasGoals.normalizeGoal(snapshot.notificationPreferences?.daily_goal),
+      reminderTime: snapshot.notificationPreferences?.reminder_time || '18:00',
+      quietStart: snapshot.notificationPreferences?.quiet_start || '21:00',
+      quietEnd: snapshot.notificationPreferences?.quiet_end || '08:00',
+      inAppNotifications: snapshot.notificationPreferences?.in_app_enabled !== false,
+      pushNotifications: Boolean(snapshot.notificationPreferences?.push_enabled),
+      emailNotifications: Boolean(snapshot.notificationPreferences?.email_enabled),
+      automationContinue: preferences.automation_continue !== false,
+      automationGoal: preferences.automation_goal !== false,
+      automationStreak: preferences.automation_streak !== false,
+      automationChallenge: preferences.automation_challenge !== false,
+      automationReview: preferences.automation_review !== false,
+      automationRecommendation: preferences.automation_recommendation !== false,
+      automationWeekly: preferences.automation_weekly !== false,
+      automationExam: preferences.automation_exam !== false,
+      automationBadges: preferences.automation_badges !== false
     },
     stats: {
       ...structuredClone(defaultState.stats),
@@ -594,9 +744,31 @@ function stateFromAccountSnapshot(snapshot, user) {
     quizAttempts: detailedAttempts.slice(0, 50),
     questionStats: globalQuestionStats,
     questionStatsLocal: localQuestionStats,
+    verifiedQuestionStats,
+    verifiedActivityDates,
     topicPerformance: learningState.topic_performance && typeof learningState.topic_performance === 'object' ? learningState.topic_performance : {},
     topicCompletions: Array.isArray(learningState.topic_completions) ? learningState.topic_completions : [],
-    certificates: Array.isArray(learningState.certificates) ? learningState.certificates : []
+    certificates: Array.isArray(learningState.certificates) ? learningState.certificates : [],
+    engagementSummary: snapshot.engagementSummary || null,
+    dailyChallengeAttempts: [
+      ...(Array.isArray(learningState.daily_challenge_attempts) ? learningState.daily_challenge_attempts : []),
+      ...(Array.isArray(snapshot.dailyChallenges) ? snapshot.dailyChallenges : []).map(item => ({
+        date: item.challenge_date, score: item.score, completedAt: item.completed_at, verified: true
+      }))
+    ],
+    pendingValidatedAttempts: Array.isArray(learningState.pending_validated_attempts)
+      ? learningState.pending_validated_attempts.filter(item => item && typeof item.clientId === 'string').slice(-100)
+      : [],
+    localBadges: Array.isArray(learningState.local_badges) ? learningState.local_badges.slice(-100) : [],
+    examPlan: snapshot.engagementSummary?.exam_plan
+      ? {
+          subject: snapshot.engagementSummary.exam_plan.subject,
+          examDate: snapshot.engagementSummary.exam_plan.exam_date,
+          dailyTarget: snapshot.engagementSummary.exam_plan.daily_target,
+          targetQuestions: snapshot.engagementSummary.exam_plan.target_questions,
+          topics: snapshot.engagementSummary.exam_plan.topics || []
+        }
+      : null
   };
   return cloudState;
 }
@@ -667,26 +839,37 @@ function combineAccountStates(accountState, incomingState) {
   const topicCompletions = [...(accountState.topicCompletions || []), ...(incomingState.topicCompletions || [])]
     .filter(item => item && typeof item.contextKey === 'string');
   merged.topicCompletions = [...new Map(topicCompletions.map(item => [item.contextKey, item])).values()].slice(-1000);
+  merged.reviewSchedule = { ...(accountState.reviewSchedule || {}), ...(incomingState.reviewSchedule || {}) };
+  const challengeAttempts = [...(accountState.dailyChallengeAttempts || []), ...(incomingState.dailyChallengeAttempts || [])]
+    .map(item => ({ ...item, date: item.date || item.challenge_date }))
+    .filter(item => /^\d{4}-\d{2}-\d{2}$/.test(item.date || ''));
+  merged.dailyChallengeAttempts = [...new Map(challengeAttempts.map(item => [item.date, item])).values()].slice(-100);
+  const pendingAttempts = [...(accountState.pendingValidatedAttempts || []), ...(incomingState.pendingValidatedAttempts || [])]
+    .filter(item => item && typeof item.clientId === 'string');
+  merged.pendingValidatedAttempts = [...new Map(pendingAttempts.map(item => [item.clientId, item])).values()].slice(-100);
+  merged.localBadges = [...new Map([...(accountState.localBadges || []), ...(incomingState.localBadges || [])].map(item => [item.id, item])).values()].slice(0, 100);
+  merged.examPlan = incomingState.examPlan || accountState.examPlan || null;
+  merged.streakFreezeWeeks = [...new Set([...(accountState.streakFreezeWeeks || []), ...(incomingState.streakFreezeWeeks || [])])].slice(-52);
   return merged;
 }
 function todayKey(date = new Date()) {
-  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
+  return AtlasStreaks.nairobiDateKey(date);
 }
 function startOfWeek(date = new Date()) {
-  const result = new Date(date);
-  result.setHours(0, 0, 0, 0);
-  const day = (result.getDay() + 6) % 7;
-  result.setDate(result.getDate() - day);
-  return result;
+  return new Date(`${AtlasStreaks.weekKey(todayKey(date))}T12:00:00Z`);
 }
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 function categoryFor(id) { return categories.find(category => category.id === id); }
 function completedInCurrentWeek() {
-  const weekStart = startOfWeek();
-  return state.history.filter(entry => new Date(entry.date) >= weekStart).length;
+  const weekStart = AtlasStreaks.weekKey(todayKey());
+  return trustedQuizHistory().filter(entry => todayKey(new Date(entry.date)) >= weekStart).length;
+}
+function trustedQuizHistory() {
+  return cloudSession?.user && cloudSyncReady
+    ? state.history.filter(entry => entry.verified)
+    : state.history;
 }
 function completedInCurrentMonth() {
   const now = new Date();
@@ -882,7 +1065,8 @@ function expireDemoMembershipNow() {
   return false;
 }
 function premiumQuizHistory(predicate = () => true) {
-  return state.history.filter(entry => entry.premiumQuiz && predicate(entry));
+  return state.history.filter(entry => entry.premiumQuiz &&
+    (!cloudSession?.user || !cloudSyncReady || entry.verified) && predicate(entry));
 }
 function premiumChallenges() {
   const now = new Date();
@@ -943,6 +1127,14 @@ function levelInfo() {
   return { level, current: state.stats.xp % 250, next: 250 };
 }
 function achievements() {
+  if (cloudSession?.user && cloudSyncReady) {
+    return engagementBadges().map(item => ({
+      ...item,
+      icon: '🏅',
+      premium: false,
+      earnedAt: item.earnedAt || null
+    }));
+  }
   const history = state.history;
   const premiumHistory = premiumQuizHistory();
   const historyByDate = [...history].sort((left, right) => Date.parse(left.date) - Date.parse(right.date));
@@ -967,7 +1159,10 @@ function achievements() {
     { id: 'plus-precision', name: 'Plus Precision', description: 'Earn a perfect score in an Atlas Plus quiz.', icon: '✦', premium: true, earnedAt: [...premiumHistory].filter(entry => entry.total > 0 && entry.correct === entry.total).sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[0]?.date || null },
     { id: 'plus-power', name: 'Plus Power', description: 'Complete five Atlas Plus quizzes.', icon: '🏆', premium: true, earnedAt: [...premiumHistory].sort((a, b) => Date.parse(a.date) - Date.parse(b.date))[4]?.date || null }
   ];
-  return definitions.map(item => ({ ...item, earned: Boolean(item.earnedAt) }));
+  return [
+    ...definitions.map(item => ({ ...item, earned: Boolean(item.earnedAt) })),
+    ...engagementBadges().map(item => ({ ...item, icon: '🏅', premium: false }))
+  ];
 }
 function quizTitle(id) { return quizzes.find(quiz => quiz.id === id)?.title || 'Quiz'; }
 
@@ -980,10 +1175,10 @@ function certificateId() {
   return id;
 }
 function earnedPerfectQuiz() {
-  return state.history.find(entry => entry.total > 0 && entry.correct === entry.total) || null;
+  return trustedQuizHistory().find(entry => entry.total > 0 && entry.correct === entry.total) || null;
 }
 function getOrCreateCertificate(entry) {
-  if (!entry || entry.total <= 0 || entry.correct !== entry.total) return null;
+  if (!entry || (cloudSession?.user && cloudSyncReady && !entry.verified) || entry.total <= 0 || entry.correct !== entry.total) return null;
   const existing = state.certificates.find(certificate => certificate.quizId === entry.quizId && certificate.completionDate === entry.date);
   if (existing) return existing;
   const attempt = state.quizAttempts.find(item => item.id === entry.attemptId);
@@ -1027,7 +1222,7 @@ function certificateMarkup(certificate, compact = false) {
 }
 function verifyCertificatePage() {
   const certificate = state.certificates.find(item => item.id === verificationId);
-  const achieved = certificate && state.history.some(entry =>
+  const achieved = certificate && trustedQuizHistory().some(entry =>
     entry.quizId === certificate.quizId && entry.date === certificate.completionDate &&
     entry.total > 0 && entry.correct === entry.total
   );
@@ -1085,14 +1280,13 @@ function quizListRow(quiz) {
 }
 function weekStrip() {
   const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  const today = new Date();
-  const monday = startOfWeek(today);
+  const today = todayKey();
+  const monday = AtlasStreaks.weekKey(today);
   return days.map((label, index) => {
-    const date = new Date(monday);
-    date.setDate(monday.getDate() + index);
-    const key = todayKey(date);
+    const key = AtlasStreaks.shiftDay(monday, index);
+    const date = new Date(`${key}T12:00:00Z`);
     const complete = state.stats.activeDates.includes(key);
-    const current = key === todayKey();
+    const current = key === today;
     return `<div class="week-day ${complete ? 'done' : ''} ${current ? 'today' : ''}"><span>${complete ? '✓' : date.getDate()}</span>${label}</div>`;
   }).join('');
 }
@@ -1100,24 +1294,112 @@ function historyMarkup(limit = 4) {
   if (!state.history.length) return '<div class="recent-empty">Your quiz journey starts with one good question.</div>';
   return state.history.slice(0, limit).map(entry => {
     const category = categoryFor(entry.category);
-    return `<div class="history-entry"><span class="history-medal">${category?.emoji || '✦'}</span><div class="history-copy"><strong>${escapeHTML(entry.title)}</strong><span>${formatDate(entry.date)} · ${entry.correct}/${entry.total} correct</span></div><span class="history-score">+${entry.xp} XP</span></div>`;
+    const awaitingVerification = cloudSession?.user && cloudSyncReady && !entry.verified;
+    const resultLabel = awaitingVerification ? 'Saved locally · awaiting verification' : `${entry.correct}/${entry.total} correct`;
+    return `<div class="history-entry"><span class="history-medal">${category?.emoji || '✦'}</span><div class="history-copy"><strong>${escapeHTML(entry.title)}</strong><span>${formatDate(entry.date)} · ${resultLabel}</span></div><span class="history-score">${awaitingVerification ? '—' : `+${entry.xp} XP`}</span></div>`;
   }).join('');
+}
+function weeklyEngagementSummary() {
+  const signedIn = Boolean(cloudSession?.user && cloudSyncReady);
+  const records = state.history.filter(item => !signedIn || item.verified);
+  const thisWeek = AtlasStreaks.weekKey(todayKey());
+  const lastWeek = AtlasStreaks.shiftDay(thisWeek, -7);
+  const nextWeek = AtlasStreaks.shiftDay(thisWeek, 7);
+  const summarize = entries => {
+    const total = entries.reduce((sum, item) => sum + item.total, 0);
+    const correct = entries.reduce((sum, item) => sum + item.correct, 0);
+    return { entries, total, correct, accuracy: total ? Math.round(correct / total * 100) : null };
+  };
+  const current = summarize(records.filter(item => {
+    const date = todayKey(new Date(item.date));
+    return date >= thisWeek && date < nextWeek;
+  }));
+  const previous = summarize(records.filter(item => {
+    const date = todayKey(new Date(item.date));
+    return date >= lastWeek && date < thisWeek;
+  }));
+  const subjects = new Map();
+  for (const item of current.entries) {
+    if (item.category === 'challenge') continue;
+    const aggregate = subjects.get(item.category) || { total: 0, correct: 0 };
+    aggregate.total += item.total;
+    aggregate.correct += item.correct;
+    subjects.set(item.category, aggregate);
+  }
+  const ranked = [...subjects].map(([category, item]) => ({
+    category,
+    name: categoryFor(category)?.name || category || 'Other',
+    accuracy: item.total ? Math.round(item.correct / item.total * 100) : 0,
+    total: item.total
+  })).sort((left, right) => right.accuracy - left.accuracy);
+  return {
+    current,
+    previous,
+    trend: current.accuracy === null || previous.accuracy === null ? null : current.accuracy - previous.accuracy,
+    best: ranked[0] || null,
+    weakest: ranked.at(-1) || null
+  };
+}
+function examPlanProgress() {
+  if (!state.examPlan?.examDate) return null;
+  const today = todayKey();
+  const plan = state.examPlan;
+  const daysRemaining = Math.max(0, Math.ceil((Date.parse(`${plan.examDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000));
+  const started = plan.startsOn || today;
+  const totalDays = Math.max(1, Math.ceil((Date.parse(`${plan.examDate}T00:00:00Z`) - Date.parse(`${started}T00:00:00Z`)) / 86_400_000));
+  const elapsedDays = Math.min(totalDays, Math.max(1, Math.ceil((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${started}T00:00:00Z`)) / 86_400_000) + 1));
+  const signedIn = Boolean(cloudSession?.user && cloudSyncReady);
+  const answered = state.history.filter(item =>
+    (!signedIn || item.verified) && todayKey(new Date(item.date)) >= started
+  ).reduce((sum, item) => sum + item.total, 0);
+  const targetQuestions = Math.max(5, Number(plan.targetQuestions) || 100);
+  const remaining = Math.max(0, targetQuestions - answered);
+  const baseTarget = AtlasGoals.normalizeGoal(plan.dailyTarget || state.settings.dailyGoal);
+  const needed = daysRemaining ? Math.ceil(remaining / daysRemaining) : remaining;
+  const plannedSoFar = Math.round(targetQuestions * elapsedDays / totalDays);
+  const behind = Math.max(0, plannedSoFar - answered);
+  const dailyTarget = Math.min(50, Math.max(5, Math.max(baseTarget, needed)));
+  return { ...plan, daysRemaining, answered, remaining, dailyTarget, behind };
 }
 function dashboardPage() {
   const firstName = escapeHTML(state.profile.name.split(/\s+/)[0] || 'Learner');
-  const recommendation = quizzes.find(quiz => !quiz.premium && !state.history.some(entry => entry.quizId === quiz.id)) || quizzes[0];
+  const signedIn = Boolean(cloudSession?.user && cloudSyncReady);
+  const recommendationResult = AtlasRecommendations.recommendQuiz(
+    quizzes,
+    signedIn ? state.verifiedQuestionStats : state.questionStatsLocal,
+    trustedQuizHistory()
+  );
+  const recommendation = recommendationResult?.quiz || quizzes.find(quiz => !quiz.premium) || quizzes[0];
+  const recommendationReason = recommendationResult?.reason || 'Choose a subject and take one short quiz to get started.';
   const completedThisWeek = completedInCurrentWeek();
   const earnedAchievements = achievements().filter(item => item.earned);
   const nextAchievement = achievements().find(item => !item.earned);
   const education = learningContextSummary();
   const progress = currentGradeTopicProgress();
   const latestTopic = [...state.topicCompletions].sort((left, right) => Date.parse(right.completedAt) - Date.parse(left.completedAt))[0];
-  const average = state.history.length
-    ? Math.round(state.history.reduce((total, entry) => total + entry.correct / entry.total * 100, 0) / state.history.length)
+  const trustedHistory = trustedQuizHistory();
+  const average = trustedHistory.length
+    ? Math.round(trustedHistory.reduce((total, entry) => total + entry.correct / entry.total * 100, 0) / trustedHistory.length)
     : null;
   const elapsedSeconds = totalLearningSeconds();
-  const certificates = state.history.filter(entry => entry.total > 0 && entry.correct === entry.total);
+  const certificates = trustedHistory.filter(entry => entry.total > 0 && entry.correct === entry.total);
   const streak = currentLearningStreak();
+  const goal = dailyGoalProgress();
+  const challengeDone = dailyChallengeCompleted();
+  const reviewDue = dueReviewQuestions().length;
+  const weeklySummary = weeklyEngagementSummary();
+  const exam = examPlanProgress();
+  const streakOverview = signedIn
+    ? (state.engagementSummary || {})
+    : AtlasStreaks.calculateStreaks(state.stats.activeDates, new Date(), state.streakFreezeWeeks);
+  const nairobiHour = Number(new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Nairobi', hour: '2-digit', hourCycle: 'h23'
+  }).format(new Date()));
+  const eveningRisk = (streakOverview.at_risk || streakOverview.atRisk) && nairobiHour >= 18;
+  const freezeUsed = signedIn
+    ? Boolean(state.engagementSummary?.freeze_used_this_week)
+    : state.streakFreezeWeeks.includes(AtlasStreaks.weekKey(todayKey()));
+  const continueQuiz = state.history.find(entry => quizzes.some(quiz => quiz.id === entry.quizId))?.quizId || recommendation.id;
   const allSubjects = SubjectCatalogue.allSubjects();
   const topSubjects = allSubjects.slice(0, 8);
   const topTopics = [];
@@ -1164,11 +1446,61 @@ function dashboardPage() {
         </div>
       </div>
     </section>
+    <section class="engagement-dashboard-grid" aria-label="Your learning plan">
+      <article class="section-card engagement-card continue-card" ${state.settings.automationContinue === false ? 'hidden' : ''}>
+        <div class="engagement-card-top"><span class="engagement-icon">↗</span><span class="eyebrow">PICK UP YOUR LEARNING</span></div>
+        <h2>${state.history.length ? 'Continue where you left off' : 'Start your first quiz'}</h2>
+        <p>${state.history.length ? `Your recent stop was ${escapeHTML(state.history[0].title)}. Come back for a quick refresher.` : 'A short quiz is a friendly way to get your learning journey underway.'}</p>
+        <button type="button" class="primary-button" data-start-quiz="${continueQuiz}">${state.history.length ? 'Continue learning' : 'Choose your first quiz'} ${icons.arrowRight}</button>
+      </article>
+      <article class="section-card engagement-card daily-goal-card" ${state.settings.automationGoal === false ? 'hidden' : ''}>
+        <div class="engagement-card-top"><span class="engagement-icon">◎</span><span class="eyebrow">TODAY’S GOAL</span></div>
+        <div class="goal-ring ${goal.complete ? 'complete' : ''}" role="progressbar" aria-label="Daily question goal" aria-valuenow="${goal.answered}" aria-valuemin="0" aria-valuemax="${goal.target}" style="--goal-progress:${goal.percent}%"><div><strong>${goal.answered}</strong><span>of ${goal.target}</span></div></div>
+        <p>${goal.complete ? 'Goal complete. Lovely work.' : goal.answered ? `${goal.remaining} more question${goal.remaining === 1 ? '' : 's'} to reach your goal.` : 'Your first quiz will start today’s progress.'}</p>
+        <button type="button" class="text-button" data-page="settings">Adjust daily goal</button>
+      </article>
+      <article class="section-card engagement-card streak-card" ${state.settings.automationStreak === false ? 'hidden' : ''}>
+        <div class="engagement-card-top"><span class="engagement-icon">🔥</span><span class="eyebrow">LEARNING STREAK</span></div>
+        <strong class="engagement-number">${streak || '—'} <small>${streak ? `day${streak === 1 ? '' : 's'}` : 'Start with one quiz'}</small></strong>
+        <p>${eveningRisk ? 'No activity today yet. A quick session can keep your streak going.' : `Longest streak: ${signedIn ? (state.engagementSummary?.longest || '—') : (streakOverview.longest || '—')} days.`}</p>
+        <span class="freeze-status">${freezeUsed ? 'This week’s free freeze has been used.' : 'One free streak freeze is available this week.'}</span>
+      </article>
+      <article class="section-card engagement-card challenge-card" ${state.settings.automationChallenge === false ? 'hidden' : ''}>
+        <div class="engagement-card-top"><span class="engagement-icon">✦</span><span class="eyebrow">DAILY CHALLENGE</span></div>
+        <h2>Five for today</h2>
+        <p>${challengeDone ? 'You’ve completed today’s challenge. A new one arrives tomorrow.' : 'Five questions, the same for everyone today. One attempt counts.'}</p>
+        <button type="button" class="${challengeDone ? 'secondary-button' : 'primary-button'}" data-start-daily-challenge ${challengeDone ? 'disabled' : ''}>${challengeDone ? 'Completed today' : 'Start daily challenge'} ${challengeDone ? '✓' : icons.arrowRight}</button>
+      </article>
+      <article class="section-card engagement-card review-card" ${state.settings.automationReview === false ? 'hidden' : ''}>
+        <div class="engagement-card-top"><span class="engagement-icon">↺</span><span class="eyebrow">SMART REVIEW</span></div>
+        <h2>${reviewDue ? `${reviewDue} ready to revisit` : 'Review when it’s due'}</h2>
+        <p>${reviewDue ? 'A few short reviews help tricky ideas stick.' : 'Questions you missed will return on a gentle 1, 3, 7 and 14-day schedule.'}</p>
+        <button type="button" class="secondary-button" data-start-review ${reviewDue ? '' : 'disabled'}>${reviewDue ? 'Review mistakes' : 'Nothing due today'}</button>
+      </article>
+      <article class="section-card engagement-card weekly-summary-card" ${state.settings.automationWeekly === false ? 'hidden' : ''}>
+        <div class="engagement-card-top"><span class="engagement-icon">▥</span><span class="eyebrow">THIS WEEK</span></div>
+        ${weeklySummary.current.entries.length
+          ? `<h2>${weeklySummary.current.total} questions answered</h2><p>${weeklySummary.current.accuracy}% accuracy${weeklySummary.trend === null ? '' : ` · ${weeklySummary.trend >= 0 ? '+' : ''}${weeklySummary.trend} points vs last week`}</p><div class="weekly-subjects">${weeklySummary.best ? `<span>Strongest: <strong>${escapeHTML(weeklySummary.best.name)}</strong></span>` : ''}${weeklySummary.weakest && weeklySummary.weakest.category !== weeklySummary.best?.category ? `<span>Revisit: <strong>${escapeHTML(weeklySummary.weakest.name)}</strong></span>` : ''}</div>`
+          : '<h2>Your week starts with one quiz</h2><p>Weekly questions and accuracy will show here as you learn.</p>'}
+      </article>
+      <article class="section-card engagement-card recommendation-card" ${state.settings.automationRecommendation === false ? 'hidden' : ''}>
+        <div class="engagement-card-top"><span class="engagement-icon">✧</span><span class="eyebrow">RECOMMENDED NEXT</span></div>
+        <h2>${escapeHTML(recommendation.title)}</h2><p>${escapeHTML(recommendationReason)}</p>
+        <button type="button" class="secondary-button" data-start-quiz="${recommendation.id}">Start this quiz ${icons.arrowRight}</button>
+      </article>
+      <article class="section-card engagement-card exam-plan-card" ${state.settings.automationExam === false ? 'hidden' : ''}>
+        <div class="engagement-card-top"><span class="engagement-icon">⌛</span><span class="eyebrow">EXAM PLAN</span></div>
+        ${exam
+          ? `<h2>${exam.daysRemaining === 0 ? 'Exam day' : `${exam.daysRemaining} day${exam.daysRemaining === 1 ? '' : 's'} to go`}</h2><p>${escapeHTML(exam.subject)} · aim for ${exam.dailyTarget} questions each day.${exam.behind ? ` You’re ${exam.behind} questions behind plan; this pace includes a catch-up.` : ''}</p>`
+          : '<h2>Planning an exam?</h2><p>Add your subject and exam date to build a calm daily study plan.</p>'}
+        <button type="button" class="text-button" data-page="settings">${exam ? 'Update exam plan' : 'Create exam plan'} ${icons.arrowRight}</button>
+      </article>
+    </section>
     <section class="stat-grid dashboard-stat-grid" aria-label="Learning overview">
-      ${statCard('play', 'purple', 'Quizzes attempted', state.stats.quizzes, `${state.history.length} score${state.history.length === 1 ? '' : 's'} recorded`)}
+      ${statCard('play', 'purple', 'Quizzes attempted', state.stats.quizzes || '—', state.stats.quizzes ? `${state.history.length} score${state.history.length === 1 ? '' : 's'} recorded` : 'Your first quiz is ready')}
       ${statCard('target', 'blue', 'Average score', average === null ? '—' : `${average}%`, average === null ? 'Complete a quiz to get started' : `Across ${state.history.length} quizzes`)}
       ${statCard('clock', 'green', 'Learning time', elapsedSeconds ? formatLearningDuration(elapsedSeconds) : '—', elapsedSeconds ? 'Time in completed sessions' : 'Tracked from your next quiz') }
-      ${statCard('chart', 'orange', 'Topics completed', state.topicCompletions.length, 'Unique topics mastered')}
+      ${statCard('chart', 'orange', 'Topics completed', state.topicCompletions.length || '—', state.topicCompletions.length ? 'Unique topics mastered' : 'Explore a topic to begin')}
     </section>
     <section class="dashboard-grid dashboard-main-grid">
       <article class="section-card dashboard-subjects-card" style="grid-column: 1 / -1;">
@@ -1204,9 +1536,9 @@ function dashboardPage() {
           <span class="progress-badge">${isPremium ? 'Premium Member' : 'Free Member'}</span>
         </div>
         <div class="progress-stats">
-          <div class="progress-stat"><span class="stat-label">Quizzes</span><span class="stat-value">${state.stats.quizzes}</span><span class="stat-sub">attempted</span></div>
-          <div class="progress-stat"><span class="stat-label">Topics</span><span class="stat-value">${state.topicCompletions.length}</span><span class="stat-sub">completed</span></div>
-          <div class="progress-stat"><span class="stat-label">Streak</span><span class="stat-value">${streak}</span><span class="stat-sub">days</span></div>
+          <div class="progress-stat"><span class="stat-label">Quizzes</span><span class="stat-value">${state.stats.quizzes || '—'}</span><span class="stat-sub">attempted</span></div>
+          <div class="progress-stat"><span class="stat-label">Topics</span><span class="stat-value">${state.topicCompletions.length || '—'}</span><span class="stat-sub">completed</span></div>
+          <div class="progress-stat"><span class="stat-label">Streak</span><span class="stat-value">${streak || '—'}</span><span class="stat-sub">days</span></div>
         </div>
         <div class="circular-progress" role="progressbar" aria-label="Overall progress" aria-valuenow="${topicProgressPercent}" aria-valuemin="0" aria-valuemax="100">
           <svg viewBox="0 0 120 120">
@@ -1236,8 +1568,7 @@ function dashboardPage() {
       </article>
     </section>
     ${certificates.length ? `<section class="dashboard-certificate-card"><div class="dashboard-certificate-icon" aria-hidden="true">🎓</div><div><div class="eyebrow">PERFECT SCORE ACHIEVEMENT</div><h2>Your learning milestone is certificate-eligible</h2><p>${certificates.length} perfect-score quiz${certificates.length === 1 ? '' : 'zes'} recorded. Certificates are issued by Atlas Learn and are not official accreditation.</p></div><button type="button" class="${isPremium ? 'primary-button' : 'secondary-button'}" ${isPremium ? 'data-page="premium"' : 'data-membership-feature="premiumCertificate"'}>${isPremium ? 'Open certificates' : 'Explore certificate benefits'} ${icons.arrowRight}</button></section>` : ''}
-    <section class="dashboard-recommendation"><div><div class="eyebrow">RECOMMENDED NEXT</div><h2>${escapeHTML(recommendation.title)}</h2><p>${escapeHTML(recommendation.description)}</p></div><button type="button" class="secondary-button" data-start-quiz="${recommendation.id}">Start this quiz ${icons.arrowRight}</button></section>
-    <div class="dashboard-weekly-activity"><span>This week</span><strong>${completedThisWeek} quiz${completedThisWeek === 1 ? '' : 'zes'} completed</strong><div class="goal-progress"><span style="width:${Math.min(100, completedThisWeek / 3 * 100)}%"></div></div><small>${Math.min(completedThisWeek, 3)} / 3 toward your weekly goal</small></div>
+    ${state.settings.automationWeekly === false ? '' : `<div class="dashboard-weekly-activity"><span>This week</span><strong>${completedThisWeek} quiz${completedThisWeek === 1 ? '' : 'zes'} completed</strong><div class="goal-progress"><span style="width:${Math.min(100, completedThisWeek / 3 * 100)}%"></span></div><small>${Math.min(completedThisWeek, 3)} / 3 toward your weekly goal</small></div>`}
   `;
 }
 
@@ -1263,7 +1594,11 @@ function topicCardMarkup(topic, rank) {
 }
 
 function certificatesPage() {
-  const certs = state.certificates;
+  const verifiedHistory = trustedQuizHistory();
+  const certs = state.certificates.filter(certificate => verifiedHistory.some(entry =>
+    entry.quizId === certificate.quizId && entry.date === certificate.completionDate &&
+    entry.total > 0 && entry.correct === entry.total
+  ));
   return `${pageHeading('YOUR CERTIFICATES', 'Certificates', 'Perfect-score quiz certificates issued by Atlas Learn.', '')}
     <section class="certificate-list">
       ${certs.length ? certs.map(cert => `<article class="certificate-row"><div class="certificate-icon">🎓</div><div class="certificate-copy"><strong>${escapeHTML(cert.title)}</strong><span>${escapeHTML(cert.course || cert.quizId)}</span></div><span class="certificate-date">${formatDate(cert.completionDate)}</span><button type="button" class="text-button" data-cert-id="${escapeHTML(cert.id)}">View ${icons.arrowRight}</button></article>`).join('') : '<div class="empty-state"><div class="empty-icon">🎓</div><h3>No certificates yet</h3><p>Earn a perfect score on any quiz to unlock a certificate.</p></div>'} 
@@ -1412,11 +1747,201 @@ function learningContextSummary() {
   };
 }
 function currentLearningStreak() {
-  const today = todayKey();
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  if (![today, todayKey(yesterday)].includes(state.stats.lastActiveDate)) return 0;
-  return state.stats.streak;
+  if (cloudSession?.user && cloudSyncReady) return Number(state.engagementSummary?.current) || 0;
+  return AtlasStreaks.calculateStreaks(state.stats.activeDates, new Date(), state.streakFreezeWeeks).current;
+}
+function engagementBadges() {
+  const signedIn = Boolean(cloudSession?.user && cloudSyncReady);
+  if (signedIn) {
+    const earned = new Map((state.engagementSummary?.badges || []).map(item => [item.slug, item]));
+    return AtlasBadges.DEFINITIONS.map(item => ({
+      ...item,
+      earned: earned.has(item.id),
+      earnedAt: earned.get(item.id)?.earned_at || null
+    }));
+  }
+  const topicTotals = new Map();
+  for (const [questionId, stats] of Object.entries(state.questionStatsLocal || {})) {
+    const topic = questionId.split(':')[0];
+    const total = topicTotals.get(topic) || { attempts: 0, correct: 0 };
+    total.attempts += Number(stats.attempts) || 0;
+    total.correct += Number(stats.correct) || 0;
+    topicTotals.set(topic, total);
+  }
+  const streak = AtlasStreaks.calculateStreaks(state.stats.activeDates, new Date(), state.streakFreezeWeeks);
+  const earned = new Set(AtlasBadges.evaluateBadges({
+    quizCount: state.history.length,
+    longestStreak: streak.longest,
+    correctAnswers: state.stats.correct,
+    dailyChallenges: state.dailyChallengeAttempts.length,
+    topics: [...topicTotals.values()]
+  }).map(item => item.id));
+  const localAwards = new Map((state.localBadges || []).map(item => [item.id, item.earnedAt]));
+  return AtlasBadges.DEFINITIONS.map(item => ({
+    ...item,
+    earned: earned.has(item.id) || localAwards.has(item.id),
+    earnedAt: localAwards.get(item.id) || null
+  }));
+}
+function ensureLocalBadges() {
+  const earnedBefore = new Set((state.localBadges || []).map(item => item.id));
+  const earned = engagementBadges().filter(item => item.earned);
+  const newBadges = earned.filter(item => !earnedBefore.has(item.id));
+  if (!newBadges.length) return;
+  const timestamp = new Date().toISOString();
+  const current = new Map((state.localBadges || []).map(item => [item.id, item]));
+  for (const badge of earned) {
+    if (!current.has(badge.id)) current.set(badge.id, { id: badge.id, earnedAt: timestamp });
+  }
+  state.localBadges = [...current.values()];
+  persist();
+}
+function dailyGoalProgress() {
+  if (cloudSession?.user && cloudSyncReady) {
+    const target = AtlasGoals.normalizeGoal(state.engagementSummary?.goal || state.settings.dailyGoal);
+    const answered = Math.max(0, Number(state.engagementSummary?.answered_today) || 0);
+    return { answered, target, remaining: Math.max(0, target - answered), complete: answered >= target, percent: Math.min(100, Math.round(answered / target * 100)) };
+  }
+  return AtlasGoals.goalProgress(state.history, todayKey(), state.settings.dailyGoal);
+}
+function dailyChallengeCompleted() {
+  if (cloudSession?.user && cloudSyncReady) return Boolean(state.engagementSummary?.challenge_complete)
+    || state.pendingValidatedAttempts.some(item => item.dailyChallenge && item.challengeDate === todayKey());
+  return (state.dailyChallengeAttempts || []).some(item => (item.date || item.challenge_date) === todayKey());
+}
+function dueReviewQuestions() {
+  const signedIn = Boolean(cloudSession?.user && cloudSyncReady);
+  const stats = signedIn ? state.verifiedQuestionStats : state.reviewSchedule;
+  const due = signedIn
+    ? Object.entries(stats || {}).filter(([, item]) => Date.parse(item.nextReviewAt) <= Date.now()).map(([questionId]) => questionId)
+    : AtlasReviewScheduler.dueReviews(stats || {}).map(item => item.questionId);
+  return [...new Set(due)].map(questionForEngagementId).filter(Boolean).slice(0, 10);
+}
+function questionForEngagementId(questionId) {
+  const match = String(questionId).match(/^([a-z0-9-]+):(\d+)$/i);
+  if (match) {
+    const quiz = quizzes.find(item => item.id === match[1]);
+    const source = quiz?.questions[Number(match[2])];
+    if (source) return {
+      id: questionId,
+      engagementId: questionId,
+      subjectId: quiz.category,
+      topicId: quiz.id,
+      difficulty: ({ easy: 'beginner', medium: 'intermediate', hard: 'advanced' })[quiz.difficulty.toLowerCase()] || 'beginner',
+      type: 'multiple-choice',
+      instructions: 'Choose the best answer.',
+      prompt: source.prompt,
+      options: source.options,
+      answer: source.answer,
+      correctAnswer: source.options[source.answer],
+      explanation: source.explanation
+    };
+  }
+  return [...AtlasQuestionBank.questions, ...state.customQuestions].find(question => question.id === questionId) || null;
+}
+function startReviewSession() {
+  const questions = dueReviewQuestions();
+  if (!questions.length) {
+    showToast('Nothing is due for review right now. Your next review will appear here when it is ready.', 'success');
+    return;
+  }
+  startBankPractice(questions, 'Review mistakes');
+}
+async function startDailyChallenge() {
+  let date = todayKey();
+  if (cloudSession?.user && cloudSyncReady && dailyChallengeCompleted()) {
+    showToast('You have completed today’s challenge. A new one arrives tomorrow.', 'success');
+    return;
+  }
+  if (!cloudSession?.user && dailyChallengeCompleted()) {
+    showToast('You have completed today’s challenge. A new one arrives tomorrow.', 'success');
+    return;
+  }
+  let questionIds;
+  if (cloudSession?.user) {
+    if (!cloudSyncReady) {
+      showToast('Your account is still syncing. Try the daily challenge once that finishes.', 'warning');
+      return;
+    }
+    let response;
+    try { response = await window.AtlasCloud.getDailyChallenge(cloudSession.user.id); }
+    catch (error) {
+      showToast(error?.message || 'The daily challenge could not load. Check your connection and retry.', 'warning');
+      return;
+    }
+    if (response?.error) {
+      showToast(response.error.message || 'The daily challenge could not load. Apply the latest Supabase migration and retry.', 'warning');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(response.data?.challenge_date || '')) {
+      showToast('Today’s challenge date could not be verified. Please retry.', 'warning');
+      return;
+    }
+    date = response.data.challenge_date;
+    questionIds = response.data?.question_ids || [];
+  } else {
+    const pool = quizzes.filter(quiz => !quiz.premium).flatMap(quiz =>
+      quiz.questions.map((question, index) => `${quiz.id}:${index}`)
+    );
+    questionIds = AtlasDailyChallenge.selectDailyChallenge(pool, date);
+  }
+  const questions = questionIds.map(questionForEngagementId);
+  if (questions.length !== 5 || questions.some(question => !question)) {
+    showToast('Today’s challenge questions are unavailable. Please try again later.', 'warning');
+    return;
+  }
+  if (!recordQuizStart()) return;
+  if (timerId) window.clearInterval(timerId);
+  activeQuiz = {
+    id: 'daily-challenge',
+    title: 'Daily Challenge',
+    category: 'challenge',
+    difficulty: 'Mixed',
+    duration: 0,
+    premium: false,
+    description: 'Five questions picked for today. Everyone gets the same challenge.',
+    metadata: {}
+  };
+  quizSession = {
+    questions: questions.map((question, index) => ({ ...question, challengeIndex: index })),
+    current: 0,
+    selected: null,
+    answers: [],
+    feedbackAnnounced: [],
+    remaining: 0,
+    finished: false,
+    timerEnabled: false,
+    startedAt: Date.now(),
+    clientAttemptId: createQuizAttemptId(),
+    dailyChallenge: true,
+    challengeDate: date,
+    showHints: true
+  };
+  navigate('quiz');
+}
+function createQuizAttemptId() {
+  return globalThis.crypto?.randomUUID?.() || `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+}
+function ensurePendingAccountValidations() {
+  const pendingIds = new Set(state.pendingValidatedAttempts.map(item => item.clientId));
+  for (const entry of state.history) {
+    if (entry.verified || pendingIds.has(entry.attemptId)) continue;
+    const quiz = quizzes.find(item => item.id === entry.quizId && !item.premium);
+    if (!quiz || !Array.isArray(entry.quizAnswers) || entry.quizAnswers.length !== quiz.questions.length) continue;
+    if (entry.quizAnswers.some(answer => answer !== null && (!Number.isInteger(answer) || answer < 0 || answer > 3))) continue;
+    const attempt = {
+      clientId: entry.attemptId || createQuizAttemptId(),
+      quizId: quiz.id,
+      dailyChallenge: false,
+      challengeDate: todayKey(new Date(entry.date)),
+      answers: entry.quizAnswers,
+      durationSeconds: entry.durationSeconds
+    };
+    entry.attemptId = attempt.clientId;
+    state.pendingValidatedAttempts.push(attempt);
+    pendingIds.add(attempt.clientId);
+  }
+  state.pendingValidatedAttempts = state.pendingValidatedAttempts.slice(-100);
 }
 function totalLearningSeconds(entries = state.history) {
   return entries.reduce((total, entry) =>
@@ -2231,7 +2756,11 @@ function startQuiz(quizId) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
     [questions[index], questions[swapIndex]] = [questions[swapIndex], questions[index]];
   }
-  quizSession = { questions, current: 0, selected: null, answers: [], feedbackAnnounced: [], remaining: 0, finished: false, timerEnabled: true, startedAt: Date.now(), showHints: !state.settings.quizHintsDismissed };
+  quizSession = {
+    questions, current: 0, selected: null, answers: [], feedbackAnnounced: [],
+    remaining: 0, finished: false, timerEnabled: true, startedAt: Date.now(),
+    clientAttemptId: createQuizAttemptId(), showHints: !state.settings.quizHintsDismissed
+  };
   navigate('quiz');
 }
 function practiceQuestionPool() {
@@ -2287,6 +2816,7 @@ function startBankPractice(questions, title, { unlimited = false, loopState = nu
     confirming: false,
     savedAttemptId: '',
     startedAt: Date.now(),
+    clientAttemptId: createQuizAttemptId(),
     showHints: !state.settings.quizHintsDismissed,
     unlimited,
     loopPool: [...loopPool],
@@ -2561,6 +3091,19 @@ function finishQuiz(force = false) {
         answered: bankResponseComplete(answer.response)
       })));
     }
+  } else {
+    const statsAnswers = quizSession.questions.map((question, index) => {
+      const answer = quizSession.answers[index];
+      const questionId = question.engagementId || `${activeQuiz.id}:${question.originalIndex ?? index}`;
+      return {
+        question: { ...question, id: questionId },
+        response: answer?.selected ?? null,
+        correct: Boolean(answer?.correct),
+        answered: answer?.selected !== undefined && answer?.selected !== null
+      };
+    });
+    state.questionStats = AtlasQuizEngine.recordQuestionStats(state.questionStats, statsAnswers);
+    state.questionStatsLocal = AtlasQuizEngine.recordQuestionStats(state.questionStatsLocal, statsAnswers);
   }
   quizSession.finished = true;
   if (timerId) window.clearInterval(timerId);
@@ -2572,24 +3115,68 @@ function finishQuiz(force = false) {
   state.stats.points += correct * 10;
   state.stats.quizzes += 1;
   state.stats.correct += correct;
+  const now = new Date();
   const today = todayKey();
   if (!state.stats.activeDates.includes(today)) {
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    state.stats.streak = state.stats.lastActiveDate === todayKey(yesterday) ? state.stats.streak + 1 : 1;
     state.stats.activeDates.push(today);
+  }
+  if (!cloudSession?.user || !cloudSyncReady) {
+    const streak = AtlasStreaks.calculateStreaks(state.stats.activeDates, now, state.streakFreezeWeeks);
+    state.stats.streak = streak.current;
+    if (streak.freezeApplied) {
+      state.streakFreezeWeeks.push(AtlasStreaks.weekKey(today));
+      if (!state.stats.activeDates.includes(streak.freezeDate)) state.stats.activeDates.push(streak.freezeDate);
+      state.stats.activeDates.sort();
+      showToast('A streak freeze protected your progress today. You have one free freeze each week.', 'success');
+    }
+  } else {
+    state.stats.streak = Number(state.engagementSummary?.current) || 0;
   }
   state.stats.lastActiveDate = today;
   state.stats.activeDates = state.stats.activeDates.slice(-60);
-  const now = new Date();
+  for (const answer of quizSession.answers) {
+    const question = answer.question || answer;
+    const questionId = question.id || question.engagementId;
+    const response = answer.response !== undefined ? answer.response : answer.selected;
+    const answered = answer.response !== undefined ? bankResponseComplete(response) : response !== undefined && response !== null;
+    if (!questionId || !answered) continue;
+    const previous = state.reviewSchedule[questionId] || {};
+    const schedule = AtlasReviewScheduler.scheduleReview(
+      previous.correct_streak ?? previous.correctStreak ?? 0,
+      Boolean(answer.correct),
+      now
+    );
+    state.reviewSchedule[questionId] = {
+      correct_streak: schedule.correctStreak,
+      interval_days: schedule.intervalDays,
+      last_answered_at: now.toISOString(),
+      next_review_at: schedule.nextReviewAt
+    };
+  }
   const historyEntry = {
     quizId: activeQuiz.id, title: activeQuiz.title, category: activeQuiz.category, correct,
     total: quizSession.questions.length, xp, premiumQuiz: Boolean(activeQuiz.premium), date: now.toISOString(),
-    durationSeconds: Number.isFinite(quizSession.startedAt) ? Math.max(0, Math.round((Date.now() - quizSession.startedAt) / 1000)) : null
+    durationSeconds: Number.isFinite(quizSession.startedAt) ? Math.max(0, Math.round((Date.now() - quizSession.startedAt) / 1000)) : null,
+    attemptId: quizSession.clientAttemptId || createQuizAttemptId(),
+    answeredCount: quizSession.answers.filter(answer =>
+      answer?.response !== undefined
+        ? bankResponseComplete(answer.response)
+        : answer?.selected !== undefined && answer?.selected !== null
+    ).length,
+    quizAnswers: !quizSession.dailyChallenge && quizzes.some(quiz => quiz.id === activeQuiz.id)
+      ? (() => {
+          const answers = Array.from({ length: activeQuiz.questions.length }, () => null);
+          quizSession.questions.forEach((question, index) => {
+            answers[question.originalIndex] = quizSession.answers[index]?.selected ?? null;
+          });
+          return answers;
+        })()
+      : undefined,
+    verified: false
   };
   if (quizSession.kind === 'bank') {
     const attempt = {
-      id: `attempt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      id: historyEntry.attemptId,
       title: activeQuiz.title, mode: quizSession.mode, completedAt: now.toISOString(),
       metadata: activeQuiz.metadata, questions: quizSession.questions,
       answers: quizSession.answers.map(({ response, correct: isCorrect }) => ({ response, correct: isCorrect }))
@@ -2611,8 +3198,33 @@ function finishQuiz(force = false) {
       }
     }
   }
+  if (quizSession.dailyChallenge) {
+    state.dailyChallengeAttempts.push({
+      date: quizSession.challengeDate,
+      score: correct,
+      total: quizSession.questions.length,
+      completedAt: now.toISOString(),
+      verified: false
+    });
+    state.dailyChallengeAttempts = state.dailyChallengeAttempts.slice(-100);
+  }
   state.history.unshift(historyEntry);
   state.history = state.history.slice(0, 100);
+  if (!cloudSession?.user || !cloudSyncReady) ensureLocalBadges();
+  if (quizSession.dailyChallenge || (quizzes.some(quiz => quiz.id === activeQuiz.id) && !activeQuiz.premium)) {
+    const answers = quizSession.dailyChallenge
+      ? quizSession.questions.map((question, index) => quizSession.answers[index]?.selected ?? null)
+      : historyEntry.quizAnswers;
+    state.pendingValidatedAttempts.push({
+      clientId: historyEntry.attemptId,
+      quizId: activeQuiz.id,
+      dailyChallenge: Boolean(quizSession.dailyChallenge),
+      challengeDate: quizSession.challengeDate || today,
+      answers,
+      durationSeconds: historyEntry.durationSeconds
+    });
+    state.pendingValidatedAttempts = [...new Map(state.pendingValidatedAttempts.map(item => [item.clientId, item])).values()].slice(-100);
+  }
   const challengeRewards = [];
   if (completedInCurrentWeek() >= 3) challengeRewards.push({ id: `weekly-${todayKey(startOfWeek())}`, xp: 50 });
   if (completedInCurrentMonth() >= 10) challengeRewards.push({ id: `monthly-${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`, xp: 150 });
@@ -2633,10 +3245,11 @@ function finishQuiz(force = false) {
   }
   persist();
   navigate('quiz');
+  if (cloudSession?.user && cloudSyncReady) void verifyPendingAttempts();
   if (bonusXp) showToast(`Challenge complete! You earned ${xp + bonusXp} XP, including a ${bonusXp} XP bonus.`, 'success');
   else {
     const newlyEarned = achievements().filter(item => item.earned && !earnedBefore.has(item.id));
-    if (newlyEarned.length) showToast(`Achievement unlocked: ${newlyEarned.map(item => item.name).join(', ')}!`, 'success');
+    if (newlyEarned.length && state.settings.automationBadges !== false) showToast(`Achievement unlocked: ${newlyEarned.map(item => item.name).join(', ')}!`, 'success');
     else showToast(`Quiz complete — ${xp} XP added to your progress.`, 'success');
   }
 }
@@ -2647,6 +3260,7 @@ function rewardsPage() {
   const monthCount = completedInCurrentMonth();
   const weeklyDone = weekCount >= 3;
   const monthlyDone = monthCount >= 10;
+  const achievementItems = achievements();
   return `${pageHeading('SMALL STEPS. REAL PROGRESS.', 'Your rewards', 'Every badge and XP point comes from a quiz you completed.')}
     <section class="rewards-hero"><div class="level-card"><div class="level-top"><div><div class="eyebrow" style="color:rgba(255,255,255,.7)">YOUR CURRENT LEVEL</div><div class="level-number">Level ${level.level}</div></div><span class="level-badge">✦</span></div><h3>Curious Explorer</h3><p>${level.next - level.current} XP to your next level</p><div class="xp-track"><span style="width:${level.current / level.next * 100}%"></span></div><div class="xp-label"><span>${level.current} XP</span><span>${level.next} XP</span></div></div>
       <div class="challenge-panel"><h3>This week, this month</h3><p>Choose a little challenge and make learning part of your rhythm.</p>
@@ -2654,9 +3268,9 @@ function rewardsPage() {
         <div class="challenge-item"><span class="challenge-icon">🌙</span><div class="challenge-copy"><strong>Monthly Explorer</strong><span>${monthlyDone ? 'Completed this month!' : `${Math.min(monthCount, 10)} of 10 quizzes this month`}</span></div><span class="challenge-reward">${monthlyDone ? '✓ Done' : `+${10 - Math.min(monthCount, 10)} to go`}</span></div>
       </div>
     </section>
-    <div class="section-heading" style="margin-top:24px"><div><h2>Your achievement collection</h2><p>${achievements().filter(item => item.earned).length} earned · Earn the rest by learning</p></div></div>
-    <div class="badge-grid">${achievements().map(item => `<article class="badge-card ${item.earned ? '' : 'locked'} ${item.premium ? 'premium-achievement' : ''}"><span class="badge-icon" aria-hidden="true">${item.earned ? item.icon : '🔒'}</span><strong>${escapeHTML(item.name)}${item.premium ? ' · Plus' : ''}</strong><p>${item.earned ? item.description : `Locked · ${item.description}`}</p>${item.earnedAt ? `<small class="achievement-date">Earned ${formatDate(item.earnedAt)}</small>` : ''}</article>`).join('')}</div>
-    <div class="demo-warning" style="margin-top:17px">Badges and challenge XP are earned through completed quiz activity. Atlas Plus badges require actual Atlas Plus quiz results; enabling a demo membership never grants them.</div>`;
+    <div class="section-heading" style="margin-top:24px"><div><h2>Your achievement collection</h2><p>${achievementItems.filter(item => item.earned).length ? `${achievementItems.filter(item => item.earned).length} earned` : 'Every badge starts with a small, meaningful step.'}${cloudSession?.user && cloudSyncReady ? ' Earned from server-validated quiz activity.' : ' Guest badges stay on this device.'}</p></div></div>
+    <div class="badge-grid">${achievementItems.map(item => `<article class="badge-card ${item.earned ? '' : 'locked'} ${item.premium ? 'premium-achievement' : ''}"><span class="badge-icon" aria-hidden="true">${item.earned ? item.icon : '🔒'}</span><strong>${escapeHTML(item.name)}${item.premium ? ' · Plus' : ''}</strong><p>${item.earned ? item.description : `Locked · ${item.description}`}</p>${item.earnedAt ? `<small class="achievement-date">Earned ${formatDate(item.earnedAt)}</small>` : ''}</article>`).join('')}</div>
+    <div class="demo-warning" style="margin-top:17px">Badges and challenge XP are earned through completed quiz activity. Atlas Plus badges require verified Atlas Plus results; demo membership does not grant them.</div>`;
 }
 
 const demoPlayers = [
@@ -2819,6 +3433,15 @@ function formatMembershipPrice(price) {
 }
 
 function settingsPage() {
+  const signedIn = Boolean(cloudSession?.user && cloudSyncReady);
+  const freezeUsed = signedIn
+    ? Boolean(state.engagementSummary?.freeze_used_this_week)
+    : state.streakFreezeWeeks.includes(AtlasStreaks.weekKey(todayKey()));
+  const freezeStatus = signedIn && !state.engagementSummary
+    ? 'Checking account activity…'
+    : freezeUsed
+      ? 'Used this week; it resets on Monday.'
+      : 'Available; it applies automatically when needed.';
   return `${pageHeading('MAKE IT FEEL LIKE YOURS', 'Settings', cloudSyncReady ? 'Personalize your learning space. Changes sync to your account.' : 'Personalize your learning space. Guest changes save on this device.')}
     <div class="settings-layout">
       ${educationPreferenceForm()}
@@ -2833,6 +3456,45 @@ function settingsPage() {
          <div class="setting-row"><div><strong>Spoken quiz feedback</strong><p>Use browser text-to-speech for short, encouraging answer feedback.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.voiceFeedback}" aria-label="Spoken quiz feedback" data-setting-toggle="voiceFeedback"></button></div>
          <div class="setting-row"><div><strong>Mute quiz feedback</strong><p>Silence both answer tones and spoken feedback.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.feedbackMuted}" aria-label="Mute quiz feedback" data-setting-toggle="feedbackMuted"></button></div>
         <div class="setting-row"><div><strong>Reduce motion</strong><p>Limit transitions and animation.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.reducedMotion}" aria-label="Reduce motion" data-setting-toggle="reducedMotion"></button></div>
+      </section>
+      <form class="settings-card engagement-settings-card" id="engagement-settings-form">
+        <div class="settings-card-head"><span class="settings-card-icon">${icons.target}</span><div><h3>Engagement and reminders</h3><p>Keep only the learning helpers you find useful. Push and email delivery are not active yet.</p></div></div>
+        <div class="setting-row"><div><label for="setting-daily-goal"><strong>Daily question goal</strong></label><p>Choose a target between 5 and 50 questions.</p></div><input id="setting-daily-goal" name="dailyGoal" type="number" min="5" max="50" step="1" value="${AtlasGoals.normalizeGoal(state.settings.dailyGoal)}"></div>
+        <div class="setting-row"><div><strong>Streak freeze</strong><p>One free freeze is available each week and is applied automatically.</p></div><span class="setting-value" aria-live="polite">${freezeStatus}</span></div>
+        <div class="setting-row"><div><label for="setting-reminder-time"><strong>Reminder time</strong></label><p>Africa/Nairobi time. Reminders are off by default.</p></div><input id="setting-reminder-time" name="reminderTime" type="time" value="${escapeHTML(state.settings.reminderTime || '18:00')}"></div>
+        <div class="setting-row"><div><label for="setting-quiet-start"><strong>Quiet hours begin</strong></label><p>Do not schedule reminders during these hours.</p></div><input id="setting-quiet-start" name="quietStart" type="time" value="${escapeHTML(state.settings.quietStart || '21:00')}"></div>
+        <div class="setting-row"><div><label for="setting-quiet-end"><strong>Quiet hours end</strong></label><p>Your quiet window ends at this Nairobi time.</p></div><input id="setting-quiet-end" name="quietEnd" type="time" value="${escapeHTML(state.settings.quietEnd || '08:00')}"></div>
+        <div class="setting-row"><div><strong>In-app reminders</strong><p>Show gentle reminders inside Atlas Learn.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.inAppNotifications !== false}" aria-label="In-app reminders" data-setting-toggle="inAppNotifications"></button></div>
+        <div class="setting-row"><div><strong>Push notifications</strong><p>Prepared for a future release; no push is sent.</p></div><button class="switch" type="button" role="switch" aria-checked="${Boolean(state.settings.pushNotifications)}" aria-label="Push notifications" data-setting-toggle="pushNotifications"></button></div>
+        <div class="setting-row"><div><strong>Email notifications</strong><p>Prepared for a future release; no email is sent.</p></div><button class="switch" type="button" role="switch" aria-checked="${Boolean(state.settings.emailNotifications)}" aria-label="Email notifications" data-setting-toggle="emailNotifications"></button></div>
+        <div class="engagement-toggle-list" aria-label="Personalize dashboard automations">
+          ${[
+            ['automationContinue', 'Continue learning card'],
+            ['automationGoal', 'Daily goal card'],
+            ['automationStreak', 'Streak and freeze card'],
+            ['automationChallenge', 'Daily challenge card'],
+            ['automationReview', 'Smart review card'],
+            ['automationRecommendation', 'Quiz recommendations'],
+            ['automationWeekly', 'Weekly summary'],
+            ['automationExam', 'Exam planner card'],
+            ['automationBadges', 'Badge unlock messages', 'Show a friendly message when you earn a badge.']
+          ].map(([key, label, description]) => `<div class="setting-row"><div><strong>${label}</strong><p>${description || 'Show this learning helper on the Home dashboard.'}</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings[key] !== false}" aria-label="${label}" data-setting-toggle="${key}"></button></div>`).join('')}
+        </div>
+        <div class="settings-form-actions"><button type="submit" class="primary-button">Save learning settings</button></div>
+      </form>
+      <form class="settings-card exam-settings-card" id="exam-plan-form">
+        <div class="settings-card-head"><span class="settings-card-icon">${icons.clock}</span><div><h3>Exam planner</h3><p>Set an exam date and subject for a practical daily pace.</p></div></div>
+        <div class="form-grid">
+          <div class="field"><label for="exam-subject">Subject</label><input id="exam-subject" name="subject" maxlength="120" value="${escapeHTML(state.examPlan?.subject || '')}" placeholder="For example, Biology"></div>
+          <div class="field"><label for="exam-date">Exam date</label><input id="exam-date" name="examDate" type="date" min="${todayKey()}" value="${escapeHTML(state.examPlan?.examDate || '')}"></div>
+          <div class="field"><label for="exam-target">Questions to prepare</label><input id="exam-target" name="targetQuestions" type="number" min="5" max="2000" step="5" value="${Math.max(5, Number(state.examPlan?.targetQuestions) || 100)}"></div>
+          <div class="field"><label for="exam-daily-target">Daily question target</label><input id="exam-daily-target" name="dailyTarget" type="number" min="5" max="50" value="${AtlasGoals.normalizeGoal(state.examPlan?.dailyTarget || state.settings.dailyGoal)}"></div>
+        </div>
+        <div class="settings-form-actions"><button type="submit" class="primary-button">${state.examPlan ? 'Update exam plan' : 'Save exam plan'}</button>${state.examPlan ? '<button type="button" class="text-button" data-clear-exam-plan>Remove exam plan</button>' : ''}</div>
+      </form>
+      <section class="settings-card account-tools-card">
+        <div class="settings-card-head"><span class="settings-card-icon">${icons.profile}</span><div><h3>Account and data</h3><p>Export a copy or manage saved learning data.</p></div></div>
+        <div class="settings-form-actions"><button type="button" class="secondary-button" data-export-my-data>Export my data</button>${cloudSession?.user ? '<button type="button" class="danger-button" data-delete-my-data>Delete my data</button><button type="button" class="text-button" data-sign-out>Sign out</button>' : '<button type="button" class="danger-button" data-delete-my-data>Delete local learning data</button><button type="button" class="text-button" data-sign-out>Continue as guest</button>'}</div>
       </section>
       ${cloudSession?.user ? `<div class="demo-warning">${cloudSyncReady ? 'Signed-in progress syncs to your Supabase account. This browser also keeps an offline cache.' : 'Your account is signed in, but progress sync is waiting for confirmation. Your guest copy has not been removed.'}</div>` : '<div class="demo-warning">Guest mode: settings and quiz activity are stored on this device. Sign in to sync your progress. Never enter a password unless secure account mode is available.</div>'}
     </div>`;
@@ -2907,6 +3569,137 @@ function render() {
   }
   document.title = `${pageLabels[activePage] || 'Home'} · Atlas Learn`;
   scheduleMembershipExpiry();
+}
+
+function downloadDataFile(filename, data) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+async function exportLearningData() {
+  let exported = { source: 'local', exportedAt: new Date().toISOString(), learning: structuredClone(state) };
+  if (cloudSession?.user) {
+    if (!cloudSyncReady) {
+      showToast('Wait for account sync to finish before exporting your account data.', 'warning');
+      return;
+    }
+    let response;
+    try { response = await window.AtlasCloud.exportMyData(cloudSession.user.id); }
+    catch (error) {
+      showToast(error?.message || 'Your account data could not be exported. Check your connection and retry.', 'warning');
+      return;
+    }
+    if (response?.error) {
+      showToast(response.error.message || 'Your account data could not be exported.', 'warning');
+      return;
+    }
+    exported = {
+      source: 'supabase-account',
+      exportedAt: new Date().toISOString(),
+      account: response.data,
+      localOfflineCache: structuredClone(state)
+    };
+  }
+  try {
+    downloadDataFile(`atlas-learn-data-${todayKey()}.json`, exported);
+    showToast('Your learning data export has been prepared.', 'success');
+  } catch (error) {
+    console.error('Atlas Learn could not prepare the data export.', error);
+    showToast('Your data export could not be prepared in this browser.', 'warning');
+  }
+}
+async function saveExamPlanFromForm(form) {
+  const values = new FormData(form);
+  const subject = String(values.get('subject') || '').trim().slice(0, 120);
+  const examDate = String(values.get('examDate') || '');
+  const targetQuestions = Math.min(2000, Math.max(5, Math.round(Number(values.get('targetQuestions')) || 100)));
+  const dailyTarget = AtlasGoals.normalizeGoal(values.get('dailyTarget'));
+  if (!subject || !/^\d{4}-\d{2}-\d{2}$/.test(examDate) || examDate < todayKey()) {
+    showToast('Enter a subject and an exam date today or later.', 'warning');
+    return;
+  }
+  const previous = state.examPlan;
+  state.examPlan = { subject, examDate, targetQuestions, dailyTarget, startsOn: previous?.startsOn || todayKey() };
+  if (!persist()) {
+    state.examPlan = previous;
+    return;
+  }
+  if (cloudSession?.user && cloudSyncReady) {
+    try {
+      const response = await window.AtlasCloud.saveExamPlan(state.examPlan, cloudSession.user.id);
+      if (response?.error) throw new Error(response.error.message || 'The exam plan could not be synced.');
+    } catch (error) {
+      showToast(`Your exam plan is saved on this device. Cloud sync failed: ${error.message}`, 'warning');
+      render();
+      return;
+    }
+  }
+  render();
+  showToast('Your exam plan is saved. Your daily pace will adjust if you fall behind.', 'success');
+}
+async function clearExamPlan() {
+  if (!state.examPlan) return;
+  const previous = state.examPlan;
+  state.examPlan = null;
+  if (!persist()) {
+    state.examPlan = previous;
+    return;
+  }
+  if (cloudSession?.user && cloudSyncReady) {
+    try {
+      const response = await window.AtlasCloud.saveExamPlan(null, cloudSession.user.id);
+      if (response?.error) throw new Error(response.error.message || 'The exam plan could not be removed from your account.');
+    } catch (error) {
+      state.examPlan = previous;
+      persist();
+      showToast(error?.message || 'Your exam plan could not be removed.', 'warning');
+      render();
+      return;
+    }
+  }
+  render();
+  showToast('Your exam plan has been removed.', 'success');
+}
+async function saveEngagementSettings(form) {
+  const values = new FormData(form);
+  const dailyGoalInput = form.querySelector('[name="dailyGoal"]');
+  const dailyGoal = Number(values.get('dailyGoal'));
+  if (!Number.isInteger(dailyGoal) || dailyGoal < 5 || dailyGoal > 50) {
+    dailyGoalInput?.focus();
+    showToast('Choose a daily goal between 5 and 50 questions.', 'warning');
+    return;
+  }
+  const previous = structuredClone(state.settings);
+  state.settings.dailyGoal = dailyGoal;
+  state.settings.reminderTime = String(values.get('reminderTime') || '18:00');
+  state.settings.quietStart = String(values.get('quietStart') || '21:00');
+  state.settings.quietEnd = String(values.get('quietEnd') || '08:00');
+  if (!persist()) {
+    state.settings = previous;
+    return;
+  }
+  if (cloudSession?.user && cloudSyncReady) {
+    form.setAttribute('aria-busy', 'true');
+    try {
+      const response = await window.AtlasCloud.saveEngagementPreferences(
+        window.AtlasAccountSync.makeNotificationPreferences(state),
+        cloudSession.user.id
+      );
+      if (response?.error) throw new Error(response.error.message || 'Your preferences could not be synced.');
+    } catch (error) {
+      form.removeAttribute('aria-busy');
+      showToast(`Your settings are saved on this device. Cloud sync failed: ${error.message}`, 'warning');
+      render();
+      return;
+    }
+    form.removeAttribute('aria-busy');
+  }
+  render();
+  showToast('Your engagement settings are saved.', 'success');
 }
 
 function plusDashboardPage() {
@@ -3638,15 +4431,27 @@ function bindPageInteractions() {
   if (search) search.addEventListener('input', event => { searchQuery = event.target.value; const position = search.selectionStart; render(); const next = document.getElementById('quiz-search'); next.focus(); next.setSelectionRange(position, position); });
   document.getElementById('setting-theme')?.addEventListener('change', event => { state.settings.theme = event.target.value; persist(); render(); showToast('Theme preference saved.', 'success'); });
   document.getElementById('setting-font-size')?.addEventListener('input', event => { state.settings.fontSize = Number(event.target.value); persist(); applyPreferences(); document.getElementById('font-size-value').textContent = `${state.settings.fontSize}px`; });
-  document.getElementById('leaderboard-category')?.addEventListener('change', event => { leaderboardCategory = event.target.value; render(); });
+  document.getElementById('engagement-settings-form')?.addEventListener('submit', event => {
+    event.preventDefault();
+    void saveEngagementSettings(event.currentTarget);
+  });
+  document.getElementById('exam-plan-form')?.addEventListener('submit', event => {
+    event.preventDefault();
+    void saveExamPlanFromForm(event.currentTarget);
+  });
+  document.querySelector('[data-clear-exam-plan]')?.addEventListener('click', () => void clearExamPlan());
+  document.querySelector('[data-export-my-data]')?.addEventListener('click', () => void exportLearningData());
   document.querySelectorAll('[data-setting-toggle]').forEach(button => button.addEventListener('click', () => {
     const key = button.dataset.settingToggle;
     state.settings[key] = !state.settings[key];
     persist();
     render();
-    const settingLabel = key === 'sound' ? 'Answer sound' : key === 'voiceFeedback' ? 'Spoken quiz feedback' : key === 'feedbackMuted' ? 'Quiz feedback mute' : key === 'notifications' ? 'Learning reminders preference' : 'Reduced motion';
+    const settingLabel = key === 'sound' ? 'Answer sound' : key === 'voiceFeedback' ? 'Spoken quiz feedback' : key === 'feedbackMuted' ? 'Quiz feedback mute' : key === 'notifications' ? 'Learning reminders preference' : key === 'reducedMotion' ? 'Reduced motion' : button.getAttribute('aria-label') || 'Learning helper';
     showToast(`${settingLabel} ${state.settings[key] ? 'enabled' : 'disabled'}.`, 'success');
   }));
+  document.querySelector('[data-start-daily-challenge]')?.addEventListener('click', () => void startDailyChallenge());
+  document.querySelector('[data-start-review]')?.addEventListener('click', startReviewSession);
+  document.getElementById('leaderboard-category')?.addEventListener('change', event => { leaderboardCategory = event.target.value; render(); });
   document.querySelectorAll('[data-category-filter]').forEach(button => button.addEventListener('click', () => { selectedCategory = button.dataset.categoryFilter; render(); }));
   document.querySelectorAll('[data-leader-period]').forEach(button => button.addEventListener('click', () => { leaderboardPeriod = button.dataset.leaderPeriod; render(); }));
   document.querySelectorAll('[data-open-category]').forEach(card => {
@@ -4204,7 +5009,7 @@ document.addEventListener('click', async event => {
     return;
   }
   if (event.target.closest('[data-create-certificate]')) {
-    const earnedEntry = state.history.find(entry =>
+    const earnedEntry = trustedQuizHistory().find(entry =>
       entry.quizId === event.target.closest('[data-create-certificate]').dataset.createCertificate &&
       entry.total > 0 && entry.correct === entry.total
     );
@@ -4230,7 +5035,7 @@ document.addEventListener('click', async event => {
   const previewButton = event.target.closest('[data-preview-certificate]');
   if (previewButton) {
     const certificate = state.certificates.find(item => item.id === previewButton.dataset.previewCertificate);
-    const verified = certificate && state.history.some(entry =>
+    const verified = certificate && trustedQuizHistory().some(entry =>
       entry.quizId === certificate.quizId && entry.date === certificate.completionDate &&
       entry.total > 0 && entry.correct === entry.total
     );
@@ -4255,7 +5060,7 @@ document.addEventListener('click', async event => {
   const printButton = event.target.closest('[data-print-certificate]');
   if (printButton) {
     const certificate = state.certificates.find(item => item.id === printButton.dataset.printCertificate);
-    const verified = certificate && state.history.some(entry =>
+    const verified = certificate && trustedQuizHistory().some(entry =>
       entry.quizId === certificate.quizId && entry.date === certificate.completionDate &&
       entry.total > 0 && entry.correct === entry.total
     );
@@ -4457,7 +5262,7 @@ const updateSystemTheme = () => {
 if (systemThemeQuery.addEventListener) systemThemeQuery.addEventListener('change', updateSystemTheme);
 else systemThemeQuery.addListener?.(updateSystemTheme);
 
-if (state.stats.lastActiveDate && state.stats.lastActiveDate !== todayKey() && state.stats.lastActiveDate !== todayKey(new Date(Date.now() - 86400000))) {
+if (state.stats.lastActiveDate && state.stats.lastActiveDate !== todayKey() && state.stats.lastActiveDate !== AtlasStreaks.shiftDay(todayKey(), -1)) {
   state.stats.streak = 0;
   persist();
 }
@@ -4508,7 +5313,19 @@ const syncUserSession = (user) => {
 async function deleteMyLearningData() {
   const userId = cloudSession?.user?.id;
   if (!userId) {
-    showToast('Sign in before deleting account progress.', 'warning');
+    if (!window.confirm('Delete all Atlas Learn progress saved on this browser? This cannot be undone.')) return;
+    try {
+      localStorage.removeItem(storageKey);
+    } catch (error) {
+      console.error('Atlas Learn could not remove local learning data.', error);
+      showToast('Your local learning data could not be deleted. Check this browser’s storage settings.', 'warning');
+      return;
+    }
+    state = structuredClone(defaultState);
+    state.profile.signedIn = false;
+    state.profile.name = 'Guest learner';
+    navigate('home');
+    showToast('Your local Atlas Learn learning data has been deleted.', 'success');
     return;
   }
   if (accountSessionPromise) await accountSessionPromise;
@@ -4607,6 +5424,7 @@ async function handleAuthenticatedSession(user, force = false) {
       candidate = combineAccountStates(candidate, latestGuestState);
     }
     state = candidate;
+    ensurePendingAccountValidations();
     syncUserSession(user);
     await window.AtlasAccountSync.mergeGuestState(
       structuredClone(state),
@@ -4614,8 +5432,10 @@ async function handleAuthenticatedSession(user, force = false) {
       batch => window.AtlasCloud.mergeGuestProgress(batch, user.id),
       batchIds => window.AtlasCloud.confirmGuestProgress(batchIds, user.id)
     );
+    await syncAccountEngagementData(state, user.id);
     cloudSyncReady = true;
     accountSessionUserId = user.id;
+    await verifyPendingAttempts();
     guestCleanupPendingUserId = guestDataExists ? user.id : '';
     if (!guestDataExists) {
       try { localStorage.setItem(accountCacheKey(user.id), JSON.stringify(state)); }

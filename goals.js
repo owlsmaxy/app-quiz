@@ -10,6 +10,12 @@
     const target = normalizeGoal(goal);
     const answered = (attempts || []).reduce((total, attempt) => {
       if (attemptDate(attempt) !== dateKey) return total;
+      if (Number.isFinite(Number(attempt.answered_count))) {
+        return total + Math.max(0, Number(attempt.answered_count));
+      }
+      if (Array.isArray(attempt.quizAnswers)) {
+        return total + attempt.quizAnswers.filter(answer => answer !== null && answer !== undefined).length;
+      }
       return total + Math.max(0, Number(attempt.total_questions ?? attempt.total) || 0);
     }, 0);
     return { answered, target, remaining: Math.max(0, target - answered), complete: answered >= target, percent: Math.min(100, Math.round(answered / target * 100)) };

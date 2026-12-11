@@ -6,7 +6,7 @@ const sync = globalThis.AtlasAccountSync;
 
 const sampleState = () => ({
   profile: { name: 'Student One', education: { countryId: 'KE', levelId: 'university' } },
-  settings: { theme: 'system', notifications: true },
+  settings: { theme: 'system', notifications: true, automationContinue: false, automationBadges: false },
   stats: { xp: 75, activeDates: ['2026-11-18', '2026-11-19'] },
   history: Array.from({ length: 5 }, (_, index) => ({
     quizId: 'biology-101',
@@ -34,6 +34,8 @@ test('guest merge batches have stable IDs and retain detailed attempts', () => {
   assert.equal(first.flatMap(batch => batch.attempts || []).length, 5);
   assert.equal(first[0].profile.display_name, 'Student One');
   assert.equal(first[0].notification_preferences.daily_reminder_enabled, true);
+  assert.equal(first[0].profile.preferences.automation_continue, false);
+  assert.equal(first[0].profile.preferences.automation_badges, false);
 });
 
 test('a network failure after a committed batch is safely retried without duplicate attempts', async () => {
