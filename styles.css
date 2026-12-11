@@ -7406,3 +7406,38 @@ button:not(.switch) {
 .textbook-answer p{margin:8px 0 0}
 .textbook-reading-page .textbook-exercises h3{color:#eef5ff}
 @media(max-width:620px){.textbook-exercises{padding:14px}.textbook-question>summary{align-items:flex-start;padding:12px}}
+
+
+/* Clean textbook reading: let the notes, not cards, structure the page. */
+.textbook-reading-page{max-width:900px;margin:0 auto;padding:clamp(16px,3vw,34px);background:transparent;border:0;box-shadow:none}
+.textbook-reading-page .study-note-meta{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:22px;color:#8eabc9;font-size:.78rem}
+.textbook-reading-page .textbook-reading-heading{margin:0 0 30px;padding:0 0 22px;border-bottom:1px solid #29415c;background:transparent;border-radius:0}
+.textbook-reading-page .textbook-reading-heading h2{margin:9px 0 12px;color:#f1f6ff;font-size:clamp(1.8rem,4vw,2.5rem);line-height:1.2}
+.textbook-reading-page .textbook-reading-heading p{max-width:72ch;color:#bdcde0;font-size:1rem;line-height:1.8}
+.textbook-reading-page .textbook-reading-content{max-width:76ch;margin:0 auto;background:transparent;border:0;padding:0;box-shadow:none}
+.textbook-reading-page .textbook-note-section{margin:0 0 30px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+.textbook-reading-page .textbook-note-label{display:block;margin:0 0 9px;color:#78bfe9;font-size:.72rem;font-weight:700;letter-spacing:.09em}
+.textbook-reading-page .textbook-note-section h3{margin:0 0 12px;color:#edf4ff;font-size:1.28rem;line-height:1.4}
+.textbook-reading-page .textbook-note-section p{margin:0 0 13px;color:#c8d5e5;font-size:1rem;line-height:1.9}
+.textbook-reading-page .textbook-note-section p+p{margin-top:12px}
+.textbook-reading-page .textbook-practice-invitation{max-width:76ch;margin:34px auto 0;padding:22px 0;border-top:1px solid #29415c;background:transparent;border-radius:0;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.textbook-reading-page .textbook-practice-invitation p{margin:0;color:#b9cbe0}
+.textbook-reading-page .study-note-next{max-width:76ch;margin:10px auto 0;padding:0;background:transparent;border:0;box-shadow:none}
+.textbook-practice-page{max-width:900px;margin:0 auto;padding:clamp(16px,3vw,34px);background:transparent;border:0;box-shadow:none}
+.textbook-practice-page .textbook-reading-heading{margin:0 0 20px;padding:0 0 20px;border-bottom:1px solid #29415c}
+.textbook-practice-page .textbook-reading-heading h2{margin:9px 0;color:#f1f6ff;font-size:clamp(1.8rem,4vw,2.4rem)}
+.textbook-practice-page .textbook-reading-heading p,.textbook-practice-instructions{color:#bdcde0;line-height:1.8}
+.textbook-practice-page .textbook-question{margin:24px 0;padding:0 0 22px;background:transparent;border:0;border-bottom:1px solid #29415c;border-radius:0;overflow:visible}
+.textbook-practice-page .textbook-question-prompt{display:flex;flex-direction:column;gap:9px;margin-bottom:14px;color:#edf4ff}
+.textbook-practice-page .textbook-question-prompt>span{color:#78bfe9;font-size:.75rem;font-weight:700;letter-spacing:.06em}
+.textbook-practice-page .textbook-question-prompt strong{font-size:1rem;line-height:1.7}
+.textbook-practice-page .textbook-question-body{padding:0;background:transparent;color:#c8d5e5;line-height:1.8}
+.textbook-practice-page .textbook-answer-option{display:flex;align-items:flex-start;gap:10px;margin:9px 0;padding:9px 0;color:#c8d5e5;cursor:pointer}
+.textbook-practice-page .textbook-answer-option input{margin-top:5px;accent-color:#29a8ef}
+.textbook-practice-page .textbook-answer{margin-top:14px;padding:0;border:0;background:transparent}
+.textbook-practice-page .textbook-answer>summary{color:#78c8f5;cursor:pointer}
+.textbook-practice-page .textbook-practice-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:34px;padding-top:20px;border-top:1px solid #29415c}
+.textbook-feedback{margin:12px 0;padding:10px 0;color:#cfe8ff}
+.textbook-feedback[data-result="correct"]{color:#7de0ad}
+.textbook-feedback[data-result="incorrect"]{color:#ffb2a8}
+@media(max-width:620px){.textbook-reading-page,.textbook-practice-page{padding:16px}.textbook-reading-page .textbook-practice-invitation{align-items:flex-start;flex-direction:column}}
