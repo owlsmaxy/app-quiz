@@ -2397,6 +2397,18 @@ function educationTextbookSubjectPage(selected, textbook) {
   (visible.length ? partMarkup : '<div class="empty-state"><h3>No matching sections</h3><p>Try another search term.</p></div>') +
   '</main><aside class="textbook-reference-rail"><section class="study-section"><div class="section-heading"><div><h2>How to study</h2><p>Follow the sections in order, read the notes and examples, then attempt the practice questions.</p></div></div><p class="textbook-side-note">All available content opens inside Atlas Learn. No external textbook page is required.</p></section></aside></div>';
 }
+function educationTextbookPracticePage(selected) {
+  const topic = SubjectCatalogue.getTopic(educationCatalogueTopicId);
+  if (!topic) return '<div class="empty-state"><h3>Section unavailable</h3><p>Return to the table of contents.</p></div>';
+  const questions = topic.practiceQuestions || [];
+  const questionMarkup = questions.length ? questions.map((question, index) => {
+    const options = Array.isArray(question.options) ? question.options : [];
+    return '<section class="textbook-question" data-textbook-question data-correct-answer="' + escapeHTML(question.answer) + '" data-answer-explanation="' + escapeHTML(question.explanation || '') + '"><div class="textbook-question-prompt"><span>Question ' + (index + 1) + '</span><strong>' + escapeHTML(question.prompt) + '</strong></div><div class="textbook-question-body">' +
+      (options.length ? options.map((option, optionIndex) => '<label class="textbook-answer-option"><input type="radio" name="textbook-' + escapeHTML(question.id || (topic.id + '-' + index)) + '" value="' + escapeHTML(option) + '"><span>' + String.fromCharCode(65 + optionIndex) + '. ' + escapeHTML(option) + '</span></label>').join('') : '<p>Write your answer in your notebook, then reveal the worked answer below.</p>') +
+      '<button type="button" class="secondary-button textbook-check-answer" data-textbook-check>Check answer</button><p class="textbook-feedback" data-textbook-feedback aria-live="polite" hidden></p><details class="textbook-answer"><summary>Show worked answer</summary><p><strong>Answer:</strong> ' + escapeHTML(question.answer) + '</p><p>' + escapeHTML(question.explanation || '') + '</p></details></div></section>';
+  }).join('') : '<p>Practice questions for this section are not available yet.</p>';
+  return '<article class="textbook-practice-page"><div class="textbook-reading-heading"><span class="textbook-reading-kicker">' + escapeHTML(selected.name) + '</span><h2>Practice questions</h2><p>' + escapeHTML(topic.name) + '</p></div><p class="textbook-practice-instructions">Answer each question, check your response and review the worked explanation.</p>' + questionMarkup + '<div class="textbook-practice-actions"><button type="button" class="secondary-button" data-back-to-textbook-notes>Back to notes</button><button type="button" class="primary-button" data-back-to-education-textbook>Back to table of contents</button></div></article>';
+}
 function educationTextbookTopicPage(selected, textbook) {
   const topic = SubjectCatalogue.getTopic(educationCatalogueTopicId);
   if (!topic) return '<div class="empty-state"><h3>Section unavailable</h3><p>Return to the table of contents and choose another section.</p></div>';
@@ -2412,7 +2424,7 @@ function educationTextbookTopicPage(selected, textbook) {
   const lessonMarkup = lessons.length ? lessons.map((lesson, index) =>
     '<section class="textbook-note-section"><span class="textbook-note-label">' + String(index + 1).padStart(2, '0') + ' · STUDY NOTE</span><h3>' + escapeHTML(lesson.title) + '</h3><p>' + escapeHTML(lesson.content) + '</p></section>'
   ).join('') : '<section class="textbook-note-section"><h3>Study notes</h3><p>Detailed notes for this section are still being prepared. The topic outline is available above.</p></section>';
-  return '<article class="textbook-reading-page"><div class="study-note-meta"><span class="eyebrow">' + escapeHTML(course.name || 'TEXTBOOK SECTION') + '</span><span>' + (topic.verified === false ? 'Draft content' : 'Atlas Learn content') + '</span></div><div class="textbook-reading-heading"><span class="textbook-reading-kicker">' + escapeHTML(selected.name) + ' · ' + escapeHTML(textbook.name) + '</span><h2>' + escapeHTML(topic.name) + '</h2><p>' + escapeHTML(topic.description || '') + '</p></div><div class="textbook-reading-content"><section class="textbook-note-section"><span class="textbook-note-label">SECTION INTRODUCTION</span><h3>Understanding this topic</h3><p>' + escapeHTML(topic.description || 'Study the concepts and examples in this section.') + '</p></section>' + lessonMarkup + '<section class="textbook-note-section textbook-note-check"><span class="textbook-note-label">SECTION SUMMARY</span><h3>Review what you learned</h3><p>' + escapeHTML(lessons.length ? lessons.length + ' study note(s) covered in this section. Re-read the explanations and examples before attempting the questions.' : topic.description || '') + '</p></section><section class="textbook-exercises"><span class="textbook-note-label">PRACTICE · CHECK YOUR UNDERSTANDING</span><h3>Section exercises</h3>' + questionMarkup + '</section></div><section class="study-note-next"><h3>Continue learning</h3><p>Return to the contents to choose another section in this chapter.</p><button type="button" class="primary-button" data-back-to-education-textbook>Back to table of contents ' + icons.arrow + '</button></section></article>';
+  return '<article class="textbook-reading-page"><div class="study-note-meta"><span class="eyebrow">' + escapeHTML(course.name || 'TEXTBOOK SECTION') + '</span><span>' + (topic.verified === false ? 'Draft content' : 'Atlas Learn content') + '</span></div><div class="textbook-reading-heading"><span class="textbook-reading-kicker">' + escapeHTML(selected.name) + ' · ' + escapeHTML(textbook.name) + '</span><h2>' + escapeHTML(topic.name) + '</h2><p>' + escapeHTML(topic.description || '') + '</p></div><div class="textbook-reading-content"><section class="textbook-note-section"><span class="textbook-note-label">SECTION INTRODUCTION</span><h3>Understanding this topic</h3><p>' + escapeHTML(topic.description || 'Study the concepts and examples in this section.') + '</p></section>' + lessonMarkup + '<section class="textbook-note-section textbook-note-check"><h3>Summary</h3><p>' + escapeHTML(lessons.length ? lessons.length + ' study note(s) covered in this section. Review the explanations and examples before attempting the questions.' : topic.description || '') + '</p></section></div><section class="textbook-practice-invitation"><p>Have you finished studying this section?</p><button type="button" class="primary-button" data-open-textbook-practice>Continue to practice questions ' + icons.arrow + '</button></section><section class="study-note-next"><button type="button" class="secondary-button" data-back-to-education-textbook>Back to table of contents</button></section></article>';
 }
 
 function educationSubjectPage(selected) {
@@ -2592,6 +2604,11 @@ function educationPage() {
   if (educationStage === 'topic') {
     return `${header('TOPIC', selected?.topics.find(item => item.id === preference.topicId)?.name || 'Learning topic', 'Explore this sample topic within the selected subject.', 'subject')}
       ${educationTopicPage(selected)}`;
+  }
+  if (educationStage === 'catalogue-practice') {
+    const topic = SubjectCatalogue.getTopic(educationCatalogueTopicId);
+    return `${header('PRACTICE', 'Practice questions', topic?.name || 'Textbook section', 'subject')}
+      ${educationTextbookPracticePage(selected)}`;
   }
   if (educationStage === 'catalogue-topic') {
     const textbook = educationTextbookSubject(selected);
@@ -5207,6 +5224,14 @@ function bindPageInteractions() {
     const topic = SubjectCatalogue.getTopic(button.dataset.educationCatalogueTopic);
     if (!topic) { showToast('This textbook section is unavailable.', 'warning'); return; }
     educationCatalogueTopicId = topic.id;
+    educationStage = 'catalogue-topic';
+    render();
+  }));
+  document.querySelectorAll('[data-open-textbook-practice]').forEach(button => button.addEventListener('click', () => {
+    educationStage = 'catalogue-practice';
+    render();
+  }));
+  document.querySelectorAll('[data-back-to-textbook-notes]').forEach(button => button.addEventListener('click', () => {
     educationStage = 'catalogue-topic';
     render();
   }));
