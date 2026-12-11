@@ -124,10 +124,10 @@
       if (!answer?.question) continue;
       const question = answer.question;
       const subject = question.subjectId || question.category || '';
-      const topic = question.topicId || question.deckName || '';
+      const topic = question.subtopic || question.topicId || question.deckName || '';
       const key = `${subject}|${topic}`;
       if (!groups.has(key)) groups.set(key, {
-        name: topic ? `${educationItemName(subject)} · ${educationItemName(topic)}` : educationItemName(subject || 'Mixed practice'),
+        name: question.subtopic ? question.subtopic : topic ? `${educationItemName(subject)} · ${educationItemName(topic)}` : educationItemName(subject || 'Mixed practice'),
         correct: 0,
         total: 0
       });
@@ -171,11 +171,16 @@
     const accuracy = Math.round(correct / Math.max(1, session.questions.length) * 100);
     const topics = weakTopics(answers, responseComplete, educationItemName);
     const topicRows = topics.length ? topics.map(topic => `<div class="topic-performance-row"><span>${escapeHTML(topic.name)}</span><strong>${topic.correct}/${topic.total} · ${Math.round(topic.correct / topic.total * 100)}%</strong></div>`).join('') : '<p>Topic insights will appear as you practise.</p>';
+    const topicId = activeQuiz.metadata?.topicId;
+    const nextUp = topicId
+      ? `<button type="button" class="primary-button" data-next-up-topic="${escapeHTML(topicId)}" data-next-up-difficulty="${escapeHTML(activeQuiz.difficulty || 'beginner')}">Next up: continue ${escapeHTML(activeQuiz.title.split(' · ').slice(0, -1).join(' · ') || activeQuiz.title)} ${icons.arrow}</button>`
+      : '';
     return `<div class="quiz-shell"><section class="result-card" aria-labelledby="result-title"><div class="result-icon" aria-hidden="true">${accuracy === 100 ? '💎' : accuracy >= 60 ? '🎉' : '🌱'}</div><div class="eyebrow">${session.unlimited ? 'PRACTICE COMPLETE' : session.mode === 'assessment' ? 'ASSESSMENT COMPLETE' : 'PRACTICE COMPLETE'}</div><h1 id="result-title">${accuracy === 100 ? 'A perfect round!' : accuracy >= 60 ? 'Look at you go!' : 'Every try teaches you something.'}</h1><p>You finished ${escapeHTML(activeQuiz.title)}. ${session.mode === 'assessment' ? 'Review your submitted answers and explanations below.' : 'Keep practising to build confidence.'}</p>
       ${resultStats(correct, session.questions.length, session.startedAt)}
       <p class="result-xp">+${Number(session.xpEarned) || 0} XP earned</p>
       <div class="result-answer-counts"><span class="result-correct">${correct} correct</span><span class="result-incorrect">${incorrect.length} incorrect</span><span>${unanswered.length} unanswered</span></div>
-      <section class="topic-performance"><h2>Weak topics to revisit</h2>${topicRows}</section>
+      <section class="topic-performance"><h2>Weak topics or subtopics to revisit</h2>${topicRows}</section>
+      ${nextUp}
       ${resultActions(incorrect.length, Boolean(session.unlimited))}
       <button type="button" class="secondary-button" data-bank-review-answers aria-expanded="false">Show answer review</button>
       <div class="review-list" id="bank-review-list" hidden>${answers.map((answer, index) => {

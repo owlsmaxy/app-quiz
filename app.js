@@ -102,6 +102,7 @@ const quizzes = [
 
 const navItems = [
   ['home', 'Home', 'home'],
+  ['learn', 'Learn by level', 'book'],
   ['explore-subjects', 'Explore Subjects', 'book'],
   ['explore', 'Quizzes', 'play'],
   ['ai-chat', 'AI Tutor', 'sparkles'],
@@ -392,6 +393,17 @@ let subjectCatalogueLevel = 'all';
 let subjectLibraryQuery = '';
 let topicSearchQuery = '';
 let universalSearchQuery = '';
+const questionContentLoader = window.AtlasQuestionContent?.createLoader(
+  window.fetch?.bind(window),
+  'question-data/',
+  ['primary|primary-math-upper']
+);
+const loadedQuestionSets = new Map();
+const questionContentLoading = new Set();
+const questionContentErrors = new Map();
+const welcomeSeenPages = new Set();
+let activeWelcomeKey = '';
+let selectedTopicDifficulty = 'beginner';
 let aiChatOpen = false;
 let aiConversation = [];
 let aiConversationId = '';
@@ -1425,7 +1437,7 @@ function dashboardPage() {
         <h1>Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${firstName}.</h1>
         <p>${education.label ? `Your learning journey in ${escapeHTML(education.label)} is taking shape.` : 'A clear view of your learning, progress and next steps starts here.'}</p>
         <div class="hero-actions">
-          <button type="button" class="primary-button" data-start-quiz="${recommendation.id}">Start Learning ${icons.arrowRight}</button>
+          <button type="button" class="primary-button" data-page="learn">Start Learning ${icons.arrowRight}</button>
           <button type="button" class="outline-button" data-page="explore-subjects">Explore Subjects ${icons.arrowRight}</button>
           <button type="button" class="secondary-button" data-start-quick10>Quick 10 ${icons.arrowRight}</button>
           <button type="button" class="secondary-button" data-start-endless>Endless practice ${icons.arrowRight}</button>
@@ -1451,7 +1463,7 @@ function dashboardPage() {
         <div class="engagement-card-top"><span class="engagement-icon">↗</span><span class="eyebrow">PICK UP YOUR LEARNING</span></div>
         <h2>${state.history.length ? 'Continue where you left off' : 'Start your first quiz'}</h2>
         <p>${state.history.length ? `Your recent stop was ${escapeHTML(state.history[0].title)}. Come back for a quick refresher.` : 'A short quiz is a friendly way to get your learning journey underway.'}</p>
-        <button type="button" class="primary-button" data-start-quiz="${continueQuiz}">${state.history.length ? 'Continue learning' : 'Choose your first quiz'} ${icons.arrowRight}</button>
+        <button type="button" class="primary-button" ${state.history.length ? `data-start-quiz="${continueQuiz}"` : 'data-page="learn"'}>${state.history.length ? 'Continue learning' : 'Choose your first quiz'} ${icons.arrowRight}</button>
       </article>
       <article class="section-card engagement-card daily-goal-card" ${state.settings.automationGoal === false ? 'hidden' : ''}>
         <div class="engagement-card-top"><span class="engagement-icon">◎</span><span class="eyebrow">TODAY’S GOAL</span></div>
@@ -2166,19 +2178,179 @@ function educationSubjectCards(items, unit = false) {
       ? `<div class="education-card-grid">${filtered.map(item => educationCard(item.id, item.name, item.description, unit ? '📘' : item.icon, 'data-education-subject')).join('')}</div>`
       : recent.length && !query ? '' : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No subjects found</h3><p>Try another subject name.</p></div>'}`;
 }
+function questionSetKey(levelId, subjectId) {
+  return `${levelId}|${subjectId}`;
+}
+function educationTopicQuestions(selected, topic) {
+  const preference = educationPreferences();
+  const key = questionSetKey(preference.levelId, selected.id);
+  const loaded = (loadedQuestionSets.get(key) || [])
+    .filter(question => question.topic === topic.id)
+    .map(question => AtlasQuestionContent.toBankQuestion(question, {
+      curriculumId: preference.curriculumId,
+      educationLevelId: preference.levelId,
+      gradeId: preference.gradeId
+    }));
+  const legacy = AtlasQuestionBank.questions.filter(question =>
+    question.subjectId === selected.id &&
+    question.topicId === topic.id &&
+    (!question.gradeId || question.gradeId === preference.gradeId)
+  );
+  return [...new Map([...legacy, ...loaded].map(question => [question.id, question])).values()];
+}
+function loadEducationQuestionData(selected) {
+  const preference = educationPreferences();
+  const levelId = preference.levelId;
+  const key = questionSetKey(levelId, selected.id);
+  if (!questionContentLoader?.hasDataset(levelId, selected.id) ||
+    loadedQuestionSets.has(key) || questionContentLoading.has(key) || questionContentErrors.has(key)) return;
+  questionContentLoading.add(key);
+  questionContentErrors.delete(key);
+  render();
+  questionContentLoader.load(levelId, selected.id).then(questions => {
+    loadedQuestionSets.set(key, questions);
+    questionContentLoading.delete(key);
+    if (activePage === 'learn' && educationSelectedItem()?.id === selected.id) render();
+  }).catch(error => {
+    questionContentLoading.delete(key);
+    questionContentErrors.set(key, error?.message || 'Question data could not be loaded.');
+    if (activePage === 'learn' && educationSelectedItem()?.id === selected.id) {
+      showToast(questionContentErrors.get(key), 'warning');
+      render();
+    }
+  });
+}
+function educationGradeTabs() {
+  const preference = educationPreferences();
+  let grades = AtlasEducation.getGrades(preference.levelId, preference.curriculumId);
+  const selectedGrade = AtlasEducation.getById(AtlasEducation.grades, preference.gradeId);
+  if (preference.levelId === 'primary' && selectedGrade) {
+    const selectedNumber = Number(selectedGrade.name.replace(/\D/g, ''));
+    grades = grades.filter(grade => {
+      const number = Number(grade.name.replace(/\D/g, ''));
+      return selectedNumber <= 3 ? number <= 3 : number >= 4;
+    });
+  }
+  if (preference.levelId === 'secondary' && selectedGrade) {
+    grades = grades.filter(grade => grade.stage === selectedGrade.stage);
+  }
+  if (preference.levelId === 'university') {
+    grades = grades.filter(grade => AtlasEducation.getProgramme(preference.programmeId)?.units
+      .some(unit => unit.academicYearId === grade.id));
+  }
+  return grades.length < 2 ? '' : `<nav class="education-grade-tabs" aria-label="Change learning grade or year">${grades.map(grade =>
+    `<button type="button" class="filter-chip ${grade.id === preference.gradeId ? 'active' : ''}" data-education-grade-tab="${escapeHTML(grade.id)}" aria-pressed="${grade.id === preference.gradeId}">${escapeHTML(grade.name)}</button>`
+  ).join('')}</nav>`;
+}
+function switchEducationGrade(gradeId) {
+  const preference = educationPreferences();
+  const current = educationSelectedItem();
+  const grade = AtlasEducation.getById(AtlasEducation.grades, gradeId);
+  if (!grade || !current) return;
+  const combination = AtlasEducation.pathways.flatMap(pathway => pathway.combinations)
+    .find(item => item.id === preference.combinationId);
+  const candidates = preference.levelId === 'university'
+    ? AtlasEducation.getUnits(preference.programmeId, gradeId, '')
+    : AtlasEducation.getSubjectsForGrade(gradeId, combination?.subjectIds || []);
+  const nextSubject = candidates.find(item => item.name === current.name);
+  if (!saveEducationPreferences({
+    gradeId,
+    academicYearId: preference.levelId === 'university' ? gradeId : preference.academicYearId,
+    semesterId: '',
+    subjectId: nextSubject?.id || '',
+    topicId: ''
+  })) return;
+  educationStage = nextSubject ? 'subject' : 'subjects';
+  render();
+  if (nextSubject) loadEducationQuestionData(nextSubject);
+}
+function educationTopicCard(selected, topic) {
+  const questions = educationTopicQuestions(selected, topic);
+  const readiness = AtlasSubjectLearning.topicReadiness(questions);
+  const progress = AtlasSubjectLearning.topicProgress(questions, state.questionStats);
+  const sublevels = AtlasSubjectLearning.getSublevelStatuses(questions, state.questionStats)
+    .map(status => `${status.difficulty[0].toUpperCase()} ${status.attempts ? `${status.accuracy}%` : status.unlocked ? 'Ready' : status.available ? 'Jump ahead' : 'Coming soon'}`)
+    .join(' · ');
+  const bestScores = state.quizAttempts
+    .filter(attempt => attempt.metadata?.topicId === topic.id && attempt.questions?.length && Array.isArray(attempt.answers))
+    .map(attempt => Math.round(attempt.answers.filter(answer => answer?.correct).length / attempt.questions.length * 100));
+  const bestScore = bestScores.length ? Math.max(...bestScores) : null;
+  const status = AtlasSubjectLearning.topicAvailabilityLabel(readiness, questions.length);
+  const review = questions.some(question => question.reviewed !== true)
+    ? '<span class="education-review-badge">Under review</span>' : '';
+  return `<button type="button" class="education-topic learning-topic-card" data-education-topic="${escapeHTML(topic.id)}">
+    <span class="education-topic-number" aria-hidden="true">✦</span>
+    <span class="education-topic-copy"><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description)}</small><span class="education-topic-status">${status}</span><span class="education-topic-sublevels">${sublevels}</span><span class="education-topic-best">${bestScore === null ? 'No best score yet' : `Best ${bestScore}%`}</span>${review}</span>
+    <span class="education-topic-progress" aria-label="${progress.attempts ? `${progress.accuracy}% accuracy` : 'No attempts yet'}" style="--progress:${progress.accuracy ?? 0}%"><span>${progress.accuracy === null ? '—' : `${progress.accuracy}%`}</span></span>
+  </button>`;
+}
 function educationSubjectPage(selected) {
   const preference = educationPreferences();
   const topics = selected.topics.filter(topic => `${topic.name} ${topic.description}`.toLocaleLowerCase().includes(educationTopicSearchQuery.trim().toLocaleLowerCase()));
-  return `<section class="education-detail-card"><span class="education-card-icon">${AtlasEducation.subjects.find(item => item.id === selected.id)?.icon || '📘'}</span><div><span class="education-detail-kicker">${preference.levelId === 'university' ? 'ACADEMIC UNIT' : 'SUBJECT'}</span><h2>${escapeHTML(selected.name)}</h2><p>${escapeHTML(selected.description)}</p></div></section>
-    <div class="education-topic-heading"><div><h2>Topics</h2><p>${selected.topics.length} sample learning topics</p></div><label class="education-search">${icons.search}<input id="education-topic-search" type="search" value="${escapeHTML(educationTopicSearchQuery)}" placeholder="Search topics..." aria-label="Search topics"></label></div>
-    ${topics.length ? `<div class="education-topic-list">${topics.map(topic => `<button type="button" class="education-topic" data-education-topic="${escapeHTML(topic.id)}"><span class="education-topic-number">✦</span><span><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description)}</small></span><span aria-hidden="true">→</span></button>`).join('')}</div>`
-      : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No topics found</h3><p>Try another topic name.</p></div>'}
+  const allQuestions = selected.topics.flatMap(topic => educationTopicQuestions(selected, topic));
+  const overallProgress = AtlasSubjectLearning.topicProgress(allQuestions, state.questionStats);
+  const unitProgressLabel = overallProgress.attempts ? `${overallProgress.accuracy}% accuracy` : 'Not started';
+  const key = questionSetKey(preference.levelId, selected.id);
+  const nextTopic = selected.topics.find(topic =>
+    AtlasSubjectLearning.topicReadiness(educationTopicQuestions(selected, topic)).ready
+  );
+  const startButton = nextTopic
+    ? `<button type="button" class="primary-button education-start-button" data-education-topic="${escapeHTML(nextTopic.id)}">Start quiz · ${escapeHTML(nextTopic.name)} ${icons.arrow}</button>`
+    : '<div class="education-start-empty"><strong>Start your first quiz</strong><span>Question sets are being prepared for this subject. Browse a topic to see what is available.</span></div>';
+  const loadNotice = questionContentLoading.has(key)
+    ? '<div class="education-content-status" role="status"><span>Loading this subject’s question set…</span><div class="education-skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>'
+    : questionContentErrors.has(key)
+      ? `<div class="education-content-error" role="alert"><span>${escapeHTML(questionContentErrors.get(key))}</span><button type="button" class="secondary-button" data-retry-question-content>Retry loading questions</button></div>`
+      : '';
+  return `${educationGradeTabs()}
+    <section class="education-detail-card"><span class="education-card-icon">${AtlasEducation.subjects.find(item => item.id === selected.id)?.icon || '📘'}</span><div><span class="education-detail-kicker">${preference.levelId === 'university' ? 'ACADEMIC UNIT' : 'SUBJECT · SAMPLE CONTENT'}</span><h2>${escapeHTML(selected.name)}</h2><p>${escapeHTML(selected.description)}</p></div></section>
+    <section class="education-subject-start"><div><span class="eyebrow">YOUR NEXT STEP</span><h2>${nextTopic ? 'Ready to practise?' : 'A clear place to begin'}</h2><p>${nextTopic ? 'Continue with a focused topic quiz, then explore the other learning areas.' : 'Choose a topic below. We’ll show you clearly whether practice questions are available.'}</p></div>${startButton}</section>
+    ${loadNotice}
+    <div class="education-topic-heading"><div><h2>Units and topics</h2><p>${topics.length ? 'Choose one topic at a time. Topics without a reviewed-sized question set are marked Coming soon.' : 'No topics match this search.'}</p></div><label class="education-search">${icons.search}<input id="education-topic-search" type="search" value="${escapeHTML(educationTopicSearchQuery)}" placeholder="Search topics..." aria-label="Search topics"></label></div>
+    ${topics.length ? `<details class="education-unit" open><summary><span>Course topics</span><span>${topics.length} topic${topics.length === 1 ? '' : 's'} · ${unitProgressLabel}</span></summary><div class="education-topic-list">${topics.map(topic => educationTopicCard(selected, topic)).join('')}</div></details>` : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No topics found</h3><p>Try another topic name.</p></div>'}
+    ${topics.length ? '<section class="education-exam-practice"><h3>Exam practice</h3><p>Timed assessments and past-paper-style practice will appear when reviewed question sets are available.</p><span class="education-coming-soon">Past-paper style · Coming soon</span></section>' : ''}
     ${educationContentNotice()}`;
 }
 function educationTopicPage(selected) {
   const topic = selected?.topics.find(item => item.id === educationPreferences().topicId);
   if (!topic) return '<div class="empty-state"><h3>Topic unavailable</h3><p>Choose a topic from the selected subject.</p></div>';
-  return `<article class="education-topic-detail"><span class="education-detail-kicker">SAMPLE TOPIC · ${escapeHTML(selected.name)}</span><h2>${escapeHTML(topic.name)}</h2><p>${escapeHTML(topic.description)}</p><div class="education-learning-prompt"><strong>Try this</strong><span>Write down one question you would like to explore about this topic, then compare your ideas with a classmate or teacher.</span></div><div class="education-detail-actions"><button type="button" class="primary-button" data-practice-topic="${escapeHTML(topic.id)}">Build a quiz on this topic ${icons.arrow}</button>${educationBackButton('subject')}</div></article>${educationContentNotice()}`;
+  const preference = educationPreferences();
+  const key = questionSetKey(preference.levelId, selected.id);
+  const questions = educationTopicQuestions(selected, topic);
+  const readiness = AtlasSubjectLearning.topicReadiness(questions);
+  const statuses = AtlasSubjectLearning.getSublevelStatuses(questions, state.questionStats);
+  const selectedQuestions = AtlasSubjectLearning.questionsForSublevel(questions, topic.id, selectedTopicDifficulty);
+  const reviewDue = AtlasReviewScheduler.dueReviews(state.questionStats)
+    .filter(item => questions.some(question => question.id === item.questionId)).length;
+  const loadNotice = questionContentLoading.has(key)
+    ? '<div class="education-content-status" role="status"><span>Loading this topic’s questions…</span><div class="education-skeleton" aria-hidden="true"><i></i><i></i><i></i></div></div>'
+    : questionContentErrors.has(key)
+      ? `<div class="education-content-error" role="alert"><span>${escapeHTML(questionContentErrors.get(key))}</span><button type="button" class="secondary-button" data-retry-question-content>Retry loading questions</button></div>`
+      : '';
+  const readinessNotice = readiness.ready
+    ? `<p class="education-topic-ready">${questions.length} questions across three sub-levels${questions.some(question => question.reviewed !== true) ? ' · Some content is under review' : ''}</p>`
+    : '<section class="education-coming-state"><strong>More practice is coming soon</strong><p>This topic does not yet have the minimum 20 questions across Beginner, Intermediate, and Advanced. You can still read the topic overview.</p></section>';
+  const sublevels = statuses.map(status => `<button type="button" class="education-sublevel-card ${status.unlocked ? '' : 'locked'} ${status.difficulty === selectedTopicDifficulty ? 'selected' : ''}" data-topic-sublevel="${status.difficulty}" aria-pressed="${status.difficulty === selectedTopicDifficulty}" ${status.available ? '' : 'disabled'}>
+    <strong>${status.difficulty[0].toUpperCase()}${status.difficulty.slice(1)}</strong><span>${status.attempts ? `${status.accuracy}% accuracy` : 'Not tried yet'}</span><small>${status.unlocked ? 'Ready to try' : 'Build 70% accuracy on the previous level, or jump ahead'}</small>
+  </button>`).join('');
+  const modes = readiness.ready ? `<div class="education-mode-grid">
+    <button type="button" class="education-mode-card" data-start-topic-quiz="${escapeHTML(topic.id)}" data-topic-mode="quick10" ${selectedQuestions.length < 10 ? 'disabled' : ''}><strong>Quick 10</strong><span>10 ${selectedTopicDifficulty} questions · one topic</span></button>
+    <button type="button" class="education-mode-card" data-start-topic-quiz="${escapeHTML(topic.id)}" data-topic-mode="endless"><strong>Endless practice</strong><span>Cycle through this topic’s ${selectedTopicDifficulty} questions</span></button>
+    <button type="button" class="education-mode-card" data-start-topic-quiz="${escapeHTML(topic.id)}" data-topic-mode="timed" ${selectedQuestions.length < 5 ? 'disabled' : ''}><strong>Timed test</strong><span>10 minutes · feedback after submission</span></button>
+    <button type="button" class="education-mode-card disabled" disabled><strong>Past-paper style</strong><span>Coming soon · no verified past papers yet</span></button>
+  </div>` : '<div class="education-mode-grid"><button type="button" class="education-mode-card disabled" disabled><strong>Quick 10</strong><span>Coming soon until the full question set is ready</span></button><button type="button" class="education-mode-card disabled" disabled><strong>Endless practice</strong><span>Coming soon until the full question set is ready</span></button><button type="button" class="education-mode-card disabled" disabled><strong>Timed test</strong><span>Coming soon until the full question set is ready</span></button><button type="button" class="education-mode-card disabled" disabled><strong>Past-paper style</strong><span>Coming soon · no verified past papers yet</span></button></div>';
+  const whatToPractice = readiness.ready
+    ? `<section class="education-question-preview"><h3>What you’ll practise</h3><p>${escapeHTML([...new Set(questions.filter(item => item.difficulty === selectedTopicDifficulty).map(item => item.subtopic))].join(' · '))}</p>${questions.some(item => item.reviewed !== true) ? '<span class="education-review-badge">Under review · content is not yet human-approved</span>' : ''}</section>`
+    : '';
+  return `${educationGradeTabs()}
+    <article class="education-topic-detail"><span class="education-detail-kicker">ONE TOPIC · ${escapeHTML(preference.levelId.toUpperCase())}</span><h2>${escapeHTML(topic.name)}</h2><p>${escapeHTML(topic.description)}</p>
+      <div class="education-topic-overview"><div><strong>Subject</strong><span>${escapeHTML(selected.name)}</span></div><div><strong>Sub-level</strong><span>${selectedTopicDifficulty[0].toUpperCase()}${selectedTopicDifficulty.slice(1)}</span></div></div>
+      ${loadNotice}${readinessNotice}
+      <section class="education-sublevels"><div class="section-heading"><div><h3>Choose a sub-level</h3><p>You can jump ahead at any time; progress helps guide the next step.</p></div></div><div class="education-sublevel-grid">${sublevels}</div></section>
+      ${modes}${whatToPractice}
+      ${reviewDue ? `<button type="button" class="secondary-button education-review-button" data-review-topic="${escapeHTML(topic.id)}">Review ${reviewDue} mistake${reviewDue === 1 ? '' : 's'} due today</button>` : ''}
+      <div class="education-detail-actions">${educationBackButton('subject')}</div>
+    </article>${educationContentNotice()}`;
 }
 function educationPage() {
   const preference = educationPreferences();
@@ -2196,9 +2368,26 @@ function educationPage() {
       AtlasEducation.university.flatMap(faculty => faculty.programmes).flatMap(item => item.units).find(item => item.id === id)
     ).filter(Boolean);
     return `${pageHeading('YOUR LEARNING LIBRARY', 'Choose your education level', 'Start with a learning level, then browse the curriculum, grade, subjects and topics that fit.', '<div class="heading-actions"><button type="button" class="secondary-button" data-page="quiz-builder">Quiz studio</button><button type="button" class="secondary-button" data-page="settings">Learning preferences</button></div>')}
-      <div class="education-level-grid">${AtlasEducation.levels.map(item => educationCard(item.id, item.name, item.description, item.icon, 'data-education-level')).join('')}</div>
+      <div class="education-level-grid">
+        ${[
+          ['lower-primary', 'Lower Primary · Grades 1–3', 'Build confidence with foundational reading, number skills, and discovery.', '🎒'],
+          ['upper-primary', 'Upper Primary · Grades 4–6', 'Explore deeper concepts across core subjects and learning areas.', '📚'],
+          ['junior-secondary', 'Junior Secondary · Grades 7–9', 'Connect ideas across subjects and develop practical skills.', '🔬'],
+          ['senior-secondary', 'Senior Secondary · Grades 10–12', 'Choose a pathway and explore its subjects and topics.', '🎓'],
+          ['college-tvet', 'College / TVET / Diploma', 'Structured course collections are being prepared.', '🛠️'],
+          ['university', 'University · Years 1–4', 'Browse faculties, programmes, academic years, and units.', '🏛️']
+        ].map(([id, name, description, icon]) => `<button type="button" class="education-card" data-learning-stage="${id}"><span class="education-card-icon" aria-hidden="true">${icon}</span><span class="education-card-copy"><strong>${name}</strong><small>${description}</small></span><span class="education-card-arrow" aria-hidden="true">→</span></button>`).join('')}
+      </div>
+      <details class="education-alternative-levels"><summary>Other learning paths</summary><div class="education-card-grid">
+        <button type="button" class="education-card" data-learning-stage="pre-primary"><span class="education-card-icon" aria-hidden="true">🧸</span><span class="education-card-copy"><strong>Pre-primary · PP1–PP2</strong><small>Playful foundations in language, early maths, movement, and discovery.</small></span><span class="education-card-arrow" aria-hidden="true">→</span></button>
+        <button type="button" class="education-card" data-learning-stage="844-secondary"><span class="education-card-icon" aria-hidden="true">📘</span><span class="education-card-copy"><strong>8-4-4 · Forms 1–4</strong><small>Browse sample secondary subjects using the 8-4-4 structure.</small></span><span class="education-card-arrow" aria-hidden="true">→</span></button>
+      </div></details>
       ${recent.length ? `<section class="education-recent education-home-recent"><h2>Recently accessed subjects</h2><div class="education-card-grid">${recent.map(item => educationCard(item.id, item.name, item.description, '📘', 'data-recent-subject')).join('')}</div></section>` : ''}
       ${educationContentNotice()}`;
+  }
+  if (educationStage === 'coming-soon') {
+    return `${header('COMING SOON', 'College / TVET / Diploma', 'We are preparing structured courses and topics for college, TVET, and diploma learners.', 'levels')}
+      <section class="education-coming-state"><strong>We’re building this learning path carefully.</strong><p>For now, explore the available primary, secondary, or university sample content. Your learning progress remains saved.</p><button type="button" class="primary-button" data-education-back="levels">Choose another level</button></section>`;
   }
   if (educationStage === 'curricula') {
     const options = AtlasEducation.getCurricula(preference.levelId);
@@ -2212,6 +2401,10 @@ function educationPage() {
       <section class="education-section"><h2>Junior School</h2><div class="education-card-grid">${juniorGrades.map(item => educationCard(item.id, item.name, 'Junior School · sample subjects and topics', '🧭', 'data-education-grade')).join('')}</div></section>
       <section class="education-section"><h2>Senior School pathways</h2><div class="education-card-grid">${seniorPathways.map(item => educationCard(item.id, item.name, item.description, '🛤️', 'data-education-pathway')).join('')}</div></section>
       ${educationContentNotice()}`;
+  }
+  if (educationStage === 'senior-pathways') {
+    return `${header('CBC SENIOR SCHOOL', 'Choose a pathway', 'Select a senior-school pathway, then a subject combination and grade.', 'levels')}
+      <div class="education-card-grid">${AtlasEducation.pathways.map(item => educationCard(item.id, item.name, item.description, '🛤️', 'data-education-pathway')).join('')}</div>${educationContentNotice()}`;
   }
   if (educationStage === 'combinations') {
     return `${header('CBC SENIOR SCHOOL', `${pathway?.name || 'Pathway'} subject combinations`, 'Choose a sample combination to see the Grades 10–12 subject collection.', 'secondary-structure')}
@@ -2282,6 +2475,58 @@ function selectEducationLevel(id) {
   educationStage = 'curricula';
   render();
 }
+function selectLearningStage(stageId) {
+  const stages = {
+    'lower-primary': { levelId: 'primary', curriculumId: 'cbc-kenya', gradeId: 'primary-grade-1', stage: 'subjects' },
+    'upper-primary': { levelId: 'primary', curriculumId: 'cbc-kenya', gradeId: 'primary-grade-4', stage: 'subjects' },
+    'junior-secondary': { levelId: 'secondary', curriculumId: 'cbc-kenya', gradeId: 'cbc-grade-7', stage: 'subjects' },
+    'senior-secondary': { levelId: 'secondary', curriculumId: 'cbc-kenya', gradeId: '', stage: 'senior-pathways' },
+    'university': { levelId: 'university', curriculumId: 'university-studies', gradeId: '', stage: 'faculties' },
+    'pre-primary': { levelId: 'pre-primary', curriculumId: 'cbc-kenya', gradeId: 'pp1', stage: 'subjects' },
+    '844-secondary': { levelId: 'secondary', curriculumId: '844-kenya', gradeId: '', stage: 'grades' }
+  };
+  if (stageId === 'college-tvet') {
+    if (!saveEducationPreferences({
+      levelId: '',
+      curriculumId: '',
+      gradeId: '',
+      academicYearId: '',
+      pathwayId: '',
+      combinationId: '',
+      facultyId: '',
+      programmeId: '',
+      semesterId: '',
+      subjectId: '',
+      topicId: '',
+      preferredSubjectIds: []
+    })) return;
+    educationStage = 'coming-soon';
+    render();
+    return;
+  }
+  const selection = stages[stageId];
+  if (!selection) return;
+  if (!saveEducationPreferences({
+    countryId: 'KE',
+    countryName: 'Kenya',
+    levelId: selection.levelId,
+    curriculumId: selection.curriculumId,
+    gradeId: selection.gradeId,
+    academicYearId: '',
+    pathwayId: '',
+    combinationId: '',
+    facultyId: '',
+    programmeId: '',
+    semesterId: '',
+    subjectId: '',
+    topicId: '',
+    preferredSubjectIds: []
+  })) return;
+  educationSearchQuery = '';
+  educationTopicSearchQuery = '';
+  educationStage = selection.stage;
+  render();
+}
 function selectEducationCurriculum(id) {
   if (!AtlasEducation.getCurricula(educationPreferences().levelId).some(item => item.id === id)) return;
   saveEducationPreferences({
@@ -2316,6 +2561,7 @@ function openEducationSubject(id) {
   educationTopicSearchQuery = '';
   educationStage = 'subject';
   render();
+  loadEducationQuestionData(item);
 }
 function openRecentEducationSubject(id) {
   const universityProgramme = AtlasEducation.university.flatMap(faculty => faculty.programmes)
@@ -2341,6 +2587,8 @@ function openRecentEducationSubject(id) {
   }
   educationStage = 'subject';
   render();
+  const selected = educationSelectedItem();
+  if (selected) loadEducationQuestionData(selected);
 }
 function backEducation(stage) {
   if (stage === 'levels') {
@@ -2413,9 +2661,11 @@ function selectEducationSemester(id) {
 function openEducationTopic(id) {
   const selected = educationSelectedItem();
   if (!selected?.topics.some(item => item.id === id)) return;
-  saveEducationPreferences({ topicId: id });
+  if (!saveEducationPreferences({ topicId: id })) return;
+  selectedTopicDifficulty = 'beginner';
   educationStage = 'topic';
   render();
+  loadEducationQuestionData(selected);
 }
 function educationPreferenceSelect(name, label, options, current, required = false) {
   return `<div class="field"><label for="education-${name}">${label}</label><select id="education-${name}" name="${name}" ${required ? 'required' : ''}>${options.map(option => `<option value="${escapeHTML(option.id)}" ${option.id === current ? 'selected' : ''}>${escapeHTML(option.name)}</option>`).join('')}</select></div>`;
@@ -2780,7 +3030,10 @@ function practiceQuestionPool() {
   );
   return [...AtlasQuestionBank.questions, ...state.customQuestions, ...legacyQuestions];
 }
-function startBankPractice(questions, title, { unlimited = false, loopState = null, loopPool = questions } = {}) {
+function startBankPractice(questions, title, {
+  unlimited = false, loopState = null, loopPool = questions, metadata = null,
+  mode = 'practice', duration = 0, difficulty = 'Mixed', description = null
+} = {}) {
   if (!questions.length) {
     showToast('There are not enough questions available to start this practice session.', 'warning');
     return;
@@ -2788,14 +3041,14 @@ function startBankPractice(questions, title, { unlimited = false, loopState = nu
   if (!recordQuizStart()) return;
   if (timerId) window.clearInterval(timerId);
   activeQuiz = {
-    id: unlimited ? 'endless-practice' : 'quick-10',
+    id: metadata?.topicId ? `topic-${metadata.topicId}-${Date.now()}` : unlimited ? 'endless-practice' : 'quick-10',
     title,
     category: 'learning',
-    difficulty: 'Mixed',
-    duration: 0,
+    difficulty,
+    duration,
     premium: false,
-    description: unlimited ? 'Questions repeat only after the full practice bank has been seen.' : 'A short mix from the available question bank.',
-    metadata: {
+    description: description || (unlimited ? 'Questions repeat only after the full practice bank has been seen.' : 'A short mix from the available question bank.'),
+    metadata: metadata || {
       countryId: '', curriculumId: '', educationLevelId: '', gradeId: '', subjectId: '', topicId: ''
     }
   };
@@ -2808,11 +3061,11 @@ function startBankPractice(questions, title, { unlimited = false, loopState = nu
     responses: questions.map(() => null),
     review: [],
     feedbackAnnounced: [],
-    remaining: 0,
+    remaining: duration * 60,
     finished: false,
-    timerEnabled: false,
-    immediateFeedback: true,
-    mode: 'practice',
+    timerEnabled: duration > 0,
+    immediateFeedback: mode === 'practice',
+    mode,
     confirming: false,
     savedAttemptId: '',
     startedAt: Date.now(),
@@ -2845,6 +3098,84 @@ function startEndlessPractice() {
     unlimited: true,
     loopPool: pool,
     loopState: first.state
+  });
+}
+function topicQuizMetadata(selected, topic, mode) {
+  const preference = educationPreferences();
+  return {
+    countryId: preference.countryId === 'KE' ? 'KE' : 'OTHER',
+    curriculumId: preference.curriculumId,
+    educationLevelId: preference.levelId,
+    gradeId: preference.gradeId,
+    subjectId: selected.id,
+    topicId: topic.id,
+    combinationId: preference.combinationId || '',
+    facultyId: preference.facultyId || '',
+    programmeId: preference.programmeId || '',
+    mode
+  };
+}
+function startTopicQuiz(topicId, mode = 'quick10') {
+  const selected = educationSelectedItem();
+  const topic = selected?.topics.find(item => item.id === topicId);
+  if (!selected || !topic) {
+    showToast('This topic is no longer available in the selected learning level.', 'warning');
+    return;
+  }
+  const questions = educationTopicQuestions(selected, topic);
+  if (!AtlasSubjectLearning.topicReadiness(questions).ready) {
+    showToast('This topic is marked Coming soon until its question set is complete.', 'warning');
+    return;
+  }
+  const pool = AtlasSubjectLearning.questionsForSublevel(questions, topic.id, selectedTopicDifficulty);
+  const title = `${selected.name} · ${topic.name} · ${selectedTopicDifficulty}`;
+  const metadata = topicQuizMetadata(selected, topic, mode === 'timed' ? 'assessment' : 'practice');
+  if (mode === 'endless') {
+    const first = AtlasQuizEngine.nextEndlessQuestion(pool, state.questionStats);
+    if (!first.question) {
+      showToast(`There are no ${selectedTopicDifficulty} questions available for this topic yet.`, 'warning');
+      return;
+    }
+    startBankPractice([first.question], title, {
+      unlimited: true,
+      loopPool: pool,
+      loopState: first.state,
+      metadata,
+      difficulty: selectedTopicDifficulty,
+      description: `${topic.name} · ${selectedTopicDifficulty} · one topic only`
+    });
+    return;
+  }
+  const chosen = mode === 'quick10'
+    ? AtlasQuizEngine.quickTen(pool)
+    : pool.slice(0, Math.min(10, pool.length));
+  const minimum = mode === 'quick10' ? 10 : 5;
+  if (chosen.length < minimum) {
+    showToast(`${mode === 'quick10' ? 'Quick 10 needs ten' : 'A timed test needs at least five'} questions at this sub-level.`, 'warning');
+    return;
+  }
+  startBankPractice(chosen, title, {
+    metadata,
+    mode: mode === 'timed' ? 'assessment' : 'practice',
+    duration: mode === 'timed' ? 10 : 0,
+    difficulty: selectedTopicDifficulty,
+    description: `${topic.name} · ${selectedTopicDifficulty} · one topic only`
+  });
+}
+function startTopicReview(topicId) {
+  const selected = educationSelectedItem();
+  const topic = selected?.topics.find(item => item.id === topicId);
+  if (!selected || !topic) return;
+  const dueIds = new Set(AtlasReviewScheduler.dueReviews(state.questionStats).map(item => item.questionId));
+  const dueQuestions = educationTopicQuestions(selected, topic).filter(question => dueIds.has(question.id));
+  if (!dueQuestions.length) {
+    showToast('No mistakes from this topic are due for review today.', 'success');
+    return;
+  }
+  startBankPractice(dueQuestions, `${topic.name} · Review mistakes`, {
+    metadata: topicQuizMetadata(selected, topic, 'practice'),
+    difficulty: 'Review',
+    description: `Review due questions from ${topic.name}.`
   });
 }
 function startMistakeRetry() {
@@ -3455,7 +3786,7 @@ function settingsPage() {
          <div class="setting-row"><div><strong>Answer sound</strong><p>Play a subtle tone after you answer a question.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.sound}" aria-label="Answer sound" data-setting-toggle="sound"></button></div>
          <div class="setting-row"><div><strong>Spoken quiz feedback</strong><p>Use browser text-to-speech for short, encouraging answer feedback.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.voiceFeedback}" aria-label="Spoken quiz feedback" data-setting-toggle="voiceFeedback"></button></div>
          <div class="setting-row"><div><strong>Mute quiz feedback</strong><p>Silence both answer tones and spoken feedback.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.feedbackMuted}" aria-label="Mute quiz feedback" data-setting-toggle="feedbackMuted"></button></div>
-        <div class="setting-row"><div><strong>Reduce motion</strong><p>Limit transitions and animation.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.reducedMotion}" aria-label="Reduce motion" data-setting-toggle="reducedMotion"></button></div>
+        <div class="setting-row"><div><strong>Reduce animations</strong><p>Limit transitions and animation, including the welcome intro.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.reducedMotion}" aria-label="Reduce animations" data-setting-toggle="reducedMotion"></button></div>
       </section>
       <form class="settings-card engagement-settings-card" id="engagement-settings-form">
         <div class="settings-card-head"><span class="settings-card-icon">${icons.target}</span><div><h3>Engagement and reminders</h3><p>Keep only the learning helpers you find useful. Push and email delivery are not active yet.</p></div></div>
@@ -3517,7 +3848,7 @@ function authPage() {
     <div class="auth-switch"><button type="button" data-page="home">Continue as guest</button></div></section>`;
 }
 
-const pageLabels = { home: 'Home', 'explore-subjects': 'Explore Subjects', explore: 'Quizzes', search: 'Search', topic: 'Study topic', 'ai-chat': 'AI Tutor', analytics: 'My Progress', rewards: 'Achievements', certificates: 'Certificates', premium: 'Premium', settings: 'Settings', help: 'Help & Support', categories: 'Categories', 'quiz-builder': 'Quiz studio', plus: 'Atlas Plus', leaderboard: 'Leaderboard', profile: 'My profile', auth: 'Demo profile', quiz: 'Quiz session', verify: 'Certificate verification' };
+const pageLabels = { home: 'Home', learn: 'Learn by level', 'explore-subjects': 'Explore Subjects', explore: 'Quizzes', search: 'Search', topic: 'Study topic', 'ai-chat': 'AI Tutor', analytics: 'My Progress', rewards: 'Achievements', certificates: 'Certificates', premium: 'Premium', settings: 'Settings', help: 'Help & Support', categories: 'Categories', 'quiz-builder': 'Quiz studio', plus: 'Atlas Plus', leaderboard: 'Leaderboard', profile: 'My profile', auth: 'Demo profile', quiz: 'Quiz session', verify: 'Certificate verification' };
 function navigate(page) {
   if (timerId && page !== 'quiz') window.clearInterval(timerId);
   if (page !== 'quiz' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -3536,6 +3867,94 @@ function navigate(page) {
 }
 function prefersReducedMotion() {
   return state.settings.reducedMotion || reducedMotionQuery.matches;
+}
+function welcomeIntroMarkup() {
+  let context = null;
+  let key = '';
+  if (activePage === 'learn' && educationStage === 'subject') {
+    context = educationSelectedItem();
+    key = `learn-subject:${educationPreferences().levelId}:${context?.id || ''}`;
+  } else if (activePage === 'learn' && educationStage === 'topic') {
+    context = educationSelectedItem()?.topics.find(topic => topic.id === educationPreferences().topicId);
+    key = `learn-topic:${educationPreferences().topicId}`;
+  } else if (activePage === 'explore-subjects' && activeSubjectId) {
+    context = SubjectCatalogue.getSubject(activeSubjectId);
+    key = `catalogue-subject:${activeSubjectId}`;
+  } else if (activePage === 'topic') {
+    context = SubjectCatalogue.getTopic(activeTopicId);
+    key = `catalogue-topic:${activeTopicId}`;
+  }
+  if (!context || !key) {
+    activeWelcomeKey = '';
+    return '';
+  }
+  const alreadySeen = welcomeSeenPages.has(key);
+  if (alreadySeen && activeWelcomeKey !== key) {
+    activeWelcomeKey = '';
+    return '';
+  }
+  welcomeSeenPages.add(key);
+  activeWelcomeKey = key;
+  const examDate = state.examPlan?.examDate ? new Date(`${state.examPlan.examDate}T00:00:00`) : null;
+  const examDays = examDate && Number.isFinite(examDate.getTime())
+    ? Math.max(0, Math.ceil((examDate.getTime() - new Date().setHours(0, 0, 0, 0)) / 86400000))
+    : null;
+  const message = AtlasWelcomeMessages.welcomeMessage({
+    name: state.profile.name,
+    subject: context.name,
+    streak: state.engagementSummary?.currentStreak || state.stats.streak,
+    goalTarget: state.settings.dailyGoal,
+    examDays
+  });
+  const streak = Math.max(0, Number(state.engagementSummary?.currentStreak || state.stats.streak) || 0);
+  const goal = Math.max(1, Number(state.settings.dailyGoal) || 10);
+  return `<section class="welcome-intro" data-welcome-intro data-welcome-complete="${alreadySeen}" data-message="${escapeHTML(message)}" tabindex="0" aria-label="Welcome message">
+    <span class="welcome-shape welcome-shape-one" aria-hidden="true"></span><span class="welcome-shape welcome-shape-two" aria-hidden="true"></span><span class="welcome-shape welcome-shape-three" aria-hidden="true"></span>
+    <div class="welcome-intro-copy"><span class="eyebrow">YOUR LEARNING SPACE</span><p class="welcome-typed" data-welcome-typed aria-hidden="true"></p><span class="sr-only">${escapeHTML(message)}</span></div>
+    <div class="welcome-intro-stats"><span><strong>${streak ? `${streak} day${streak === 1 ? '' : 's'}` : 'Start today'}</strong><small>streak</small></span><span><strong>${goal} questions</strong><small>daily goal</small></span></div>
+    <button type="button" class="welcome-skip" data-welcome-skip aria-label="Skip welcome animation">Skip</button>
+  </section>`;
+}
+function animateWelcomeIntro() {
+  const element = document.querySelector('[data-welcome-intro]');
+  if (!element) return;
+  const typed = element.querySelector('[data-welcome-typed]');
+  const message = element.dataset.message || '';
+  if (element.dataset.welcomeComplete === 'true') {
+    typed.textContent = message;
+    element.classList.add('complete');
+    return;
+  }
+  let position = 0;
+  let timer = null;
+  const finish = () => {
+    if (timer) window.clearInterval(timer);
+    typed.textContent = message;
+    element.classList.add('complete');
+    element.removeEventListener('click', finish);
+    element.removeEventListener('keydown', handleKey);
+  };
+  const handleKey = event => {
+    if (event.key === 'Escape' || event.key === 'Enter') {
+      event.preventDefault();
+      finish();
+    }
+  };
+  element.addEventListener('click', finish);
+  element.addEventListener('keydown', handleKey);
+  if (prefersReducedMotion()) {
+    finish();
+    return;
+  }
+  timer = window.setInterval(() => {
+    if (!element.isConnected) {
+      finish();
+      return;
+    }
+    position = Math.min(message.length, position + 2);
+    typed.textContent = message.slice(0, position);
+    if (position === message.length) finish();
+  }, 24);
 }
 function applyPreferences() {
   const darkTheme = state.settings.theme === 'dark' ||
@@ -3559,9 +3978,16 @@ function render() {
     rewards: rewardsPage, leaderboard: leaderboardPage, profile: profilePage, settings: settingsPage,
     auth: authPage, quiz: quizPage, verify: verifyCertificatePage, 'explore-subjects': exploreSubjectsPage, search: searchPage, topic: topicPage, 'ai-chat': aiChatPage, certificates: certificatesPage, help: helpPage
   }[activePage] || dashboardPage;
-  main.innerHTML = page();
+  const content = page();
+  const welcome = welcomeIntroMarkup();
+  main.innerHTML = `${welcome}${content}`;
+  if (welcome) animateWelcomeIntro();
   document.getElementById('globe-dots')?.insertAdjacentHTML('beforeend', globeDots());
   bindPageInteractions();
+  if (activePage === 'learn' && ['subject', 'topic'].includes(educationStage)) {
+    const selected = educationSelectedItem();
+    if (selected) loadEducationQuestionData(selected);
+  }
   if (activePage === 'ai-chat' && !aiCloudConversationsLoaded && !aiCloudLoading) loadAIConversations();
   if (activePage === 'ai-chat' && (aiConversation.length || aiPending)) {
     const messages = document.getElementById('ai-chat-messages');
@@ -3869,7 +4295,7 @@ function subjectLibraryPage() {
   return `${pageHeading('SUBJECT LIBRARY', subject.name, `${SubjectCatalogue.levelLabels[subject.level] || subject.level} · ${subject.description}`, '<button type="button" class="secondary-button" data-back-to-subjects>← All subjects</button>')}
     <section class="library-subject-hero"><span class="library-subject-icon">${subject.icon || '✦'}</span><div><span class="eyebrow">STUDY MATERIALS</span><h2>${escapeHTML(subject.name)}</h2><p>Open a topic to read original Atlas Learn notes, review examples, consult references and practise what you learned.</p></div><button type="button" class="secondary-button" data-toggle-bookmark-subject>${bookmarked ? 'Unsave subject' : 'Save subject'} ${icons.book}</button></section>
     <div class="library-subject-layout"><main><label class="search-box library-search">${icons.search}<input id="subject-library-search" type="search" value="${escapeHTML(subjectLibraryQuery)}" placeholder="Search topics and lessons..." aria-label="Search topics and lessons"></label>
-      ${groups.length ? groups.map(specialization => `<section class="library-group"><div class="library-group-heading"><div><span class="eyebrow">LEARNING AREA</span><h2>${escapeHTML(specialization.name)}</h2><p>${escapeHTML(specialization.description)}</p></div></div>${specialization.courses.map(course => `<article class="library-course"><div><h3>${escapeHTML(course.name)}</h3><p>${escapeHTML(course.description)}</p></div><div class="library-topic-grid">${course.topics.map(topic => `<button type="button" class="library-topic-card" data-open-topic="${escapeHTML(topic.id)}" data-subject-id="${escapeHTML(subject.id)}"><span class="library-topic-mark">✦</span><span><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description)}</small><em>${topic.lessons?.length || 0} study note${topic.lessons?.length === 1 ? '' : 's'}${topic.practiceQuestions?.length ? ` · ${topic.practiceQuestions.length} practice question${topic.practiceQuestions.length === 1 ? '' : 's'}` : ''}</em></span><span aria-hidden="true">→</span></button>`).join('')}</div></article>`).join('')}</section>`).join('') : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No matching topics</h3><p>Try a different search term.</p></div>'}
+      ${groups.length ? groups.map(specialization => `<section class="library-group"><div class="library-group-heading"><div><span class="eyebrow">LEARNING AREA</span><h2>${escapeHTML(specialization.name)}</h2><p>${escapeHTML(specialization.description)}</p></div></div>${specialization.courses.map(course => `<article class="library-course"><div><h3>${escapeHTML(course.name)}</h3><p>${escapeHTML(course.description)}</p></div><div class="library-topic-grid">${course.topics.map(topic => `<button type="button" class="library-topic-card" data-open-topic="${escapeHTML(topic.id)}" data-subject-id="${escapeHTML(subject.id)}"><span class="library-topic-mark">✦</span><span><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description)}</small><em>${topic.lessons?.length || 0} study note${topic.lessons?.length === 1 ? '' : 's'}${topic.practiceQuestions?.length ? ` · ${topic.practiceQuestions.length} practice question${topic.practiceQuestions.length === 1 ? '' : 's'}` : ' · Quiz questions coming soon'}</em></span><span aria-hidden="true">→</span></button>`).join('')}</div></article>`).join('')}</section>`).join('') : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No matching topics</h3><p>Try a different search term.</p></div>'}
     </main><aside class="library-reference-rail"><div class="section-heading"><div><h2>References</h2><p>Verified source links for further study.</p></div></div>${references.map(reference => `<article class="library-reference-card"><span class="eyebrow">${escapeHTML(reference.publisher || 'SOURCE')}</span><strong>${escapeHTML(reference.title)}</strong><span>${escapeHTML(reference.author)}</span><small>${reference.year || 'Publication year not listed'}${reference.edition ? ` · ${escapeHTML(reference.edition)}` : ''}</small><a href="${escapeHTML(reference.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a></article>`).join('')}</aside></div>`;
 }
 
@@ -3899,6 +4325,9 @@ function topicPage() {
   if (!subject || !topic) return `<div class="empty-state"><h3>Topic unavailable</h3><p>Choose a subject and topic to continue.</p><button class="secondary-button" data-page="explore-subjects">Browse subjects ${icons.arrow}</button></div>`;
   const materials = AtlasLearningLibrary.studyMaterials(topic, subject);
   const lessons = topic.lessons || [];
+  const topicQuestionNotice = topic.practiceQuestions?.length
+    ? ''
+    : '<section class="catalogue-coming-soon"><strong>Quiz questions coming soon</strong><p>This topic has no question set in the current catalogue yet. You can browse grade-based learning or return to other topics.</p><button type="button" class="secondary-button" data-page="learn">Browse grade-based learning</button></section>';
   const query = topicSearchQuery.trim().toLocaleLowerCase();
   const visibleLessons = query ? lessons.filter(lesson => `${lesson.title} ${lesson.content}`.toLocaleLowerCase().includes(query)) : lessons;
   const bookmarked = SubjectCatalogue.isBookmarked(topic.id, 'topic');
@@ -3911,9 +4340,10 @@ function topicPage() {
   return `${pageHeading('EXPLORE TOPIC', topic.name, `${escapeHTML(subject.name)} · ${escapeHTML(SubjectCatalogue.levelLabels[subject.level] || subject.level)}`, headingActions)}
     <label class="search-box">${icons.search}<input id="topic-search" type="search" value="${escapeHTML(topicSearchQuery)}" placeholder="Search study notes..." aria-label="Search study notes"></label>
     <div class="topic-description"><strong>Topic introduction.</strong> ${escapeHTML(materials.introduction)}</div>
+    ${topicQuestionNotice}
     <div class="study-layout"><main>
       <section class="study-section"><div class="section-heading"><div><h2>Learning objectives</h2><p>What to understand after studying this topic.</p></div></div><ul class="study-objectives">${materials.objectives.map(item => `<li>${escapeHTML(item)}</li>`).join('')}</ul></section>
-      <section class="study-section"><div class="section-heading"><div><h2>Study notes</h2><p>Read the notes in order, then try the practice questions.</p></div></div>${visibleLessons.length ? `<div class="study-note-list">${visibleLessons.map(lesson => `<button type="button" class="study-note-row" data-open-lesson="${escapeHTML(lesson.id)}" data-subject-id="${escapeHTML(subject.id)}" data-topic-id="${escapeHTML(topic.id)}"><span class="study-note-index">${lessons.indexOf(lesson) + 1}</span><span><strong>${escapeHTML(lesson.title)}</strong><small>${escapeHTML(lesson.content)}</small></span><span aria-hidden="true">→</span></button>`).join('')}</div>` : '<div class="empty-state compact"><p>No study notes match your search.</p></div>'}</section>
+      <section class="study-section"><div class="section-heading"><div><h2>Study notes</h2><p>Read the notes in order, then try the practice questions.</p></div></div>${visibleLessons.length ? `<div class="study-note-list">${visibleLessons.map(lesson => `<button type="button" class="study-note-row" data-open-lesson="${escapeHTML(lesson.id)}" data-subject-id="${escapeHTML(subject.id)}" data-topic-id="${escapeHTML(topic.id)}"><span class="study-note-index">${lessons.indexOf(lesson) + 1}</span><span><strong>${escapeHTML(lesson.title)}</strong><small>${escapeHTML(lesson.content)}</small></span><span aria-hidden="true">→</span></button>`).join('')}</div>` : query ? '<div class="empty-state compact"><p>No study notes match your search.</p></div>' : '<div class="empty-state compact"><strong>Study notes coming soon</strong><p>This topic outline is ready; fuller learning notes are being prepared.</p></div>'}</section>
       <section class="study-section"><div class="section-heading"><div><h2>Key terms</h2><p>Use these terms when revising or asking Atlas AI for help.</p></div></div><div class="definition-list">${materials.definitions.map(item => `<div><strong>${escapeHTML(item.term)}</strong><span>${escapeHTML(item.meaning)}</span></div>`).join('')}</div></section>
       ${!query && materials.revisionQuestions.length ? `<section class="study-section"><div class="section-heading"><div><h2>Revision questions</h2><p>Check what you remember before taking a related quiz.</p></div><button type="button" class="secondary-button" data-practice-topic="${escapeHTML(topic.id)}">Practise this topic ${icons.arrow}</button></div><div class="practice-list">${materials.revisionQuestions.map(q => `<article class="practice-item"><strong>${escapeHTML(q.prompt)}</strong><span>Answer: ${escapeHTML(q.answer)}</span><small>${escapeHTML(q.explanation)}</small></article>`).join('')}</div></section>` : ''}
     </main><aside class="study-reference-rail"><section class="study-section"><div class="section-heading"><div><h2>Further reading</h2><p>Open the source material to study beyond this note.</p></div></div>${materials.references.map(reference => `<article class="library-reference-card"><span class="eyebrow">${escapeHTML(reference.publisher || 'SOURCE')}</span><strong>${escapeHTML(reference.title)}</strong><span>${escapeHTML(reference.section)}</span><small>${escapeHTML(reference.rights)}</small><a href="${escapeHTML(reference.url)}" target="_blank" rel="noopener noreferrer">Open reference ↗</a></article>`).join('')}</section></aside></div>
@@ -4327,6 +4757,9 @@ function bindPageInteractions() {
   };
   educationSearch('education-subject-search', value => { educationSearchQuery = value; });
   educationSearch('education-topic-search', value => { educationTopicSearchQuery = value; });
+  document.querySelectorAll('[data-learning-stage]').forEach(card => card.addEventListener('click', () =>
+    selectLearningStage(card.dataset.learningStage)
+  ));
   document.querySelectorAll('[data-education-level]').forEach(card => card.addEventListener('click', () => selectEducationLevel(card.dataset.educationLevel)));
   document.querySelectorAll('[data-education-curriculum]').forEach(card => card.addEventListener('click', () => selectEducationCurriculum(card.dataset.educationCurriculum)));
   document.querySelectorAll('[data-education-grade]').forEach(card => card.addEventListener('click', () => selectEducationGrade(card.dataset.educationGrade)));
@@ -4339,6 +4772,36 @@ function bindPageInteractions() {
   document.querySelectorAll('[data-education-subject]').forEach(card => card.addEventListener('click', () => openEducationSubject(card.dataset.educationSubject)));
   document.querySelectorAll('[data-recent-subject]').forEach(card => card.addEventListener('click', () => openRecentEducationSubject(card.dataset.recentSubject)));
   document.querySelectorAll('[data-education-topic]').forEach(card => card.addEventListener('click', () => openEducationTopic(card.dataset.educationTopic)));
+  document.querySelectorAll('[data-education-grade-tab]').forEach(button => button.addEventListener('click', () => switchEducationGrade(button.dataset.educationGradeTab)));
+  document.querySelectorAll('[data-topic-sublevel]').forEach(button => button.addEventListener('click', () => {
+    selectedTopicDifficulty = button.dataset.topicSublevel;
+    render();
+  }));
+  document.querySelectorAll('[data-start-topic-quiz]').forEach(button => button.addEventListener('click', () =>
+    startTopicQuiz(button.dataset.startTopicQuiz, button.dataset.topicMode)
+  ));
+  document.querySelectorAll('[data-next-up-topic]').forEach(button => button.addEventListener('click', () => {
+    const levels = AtlasSubjectLearning.difficultyOrder;
+    const currentIndex = levels.indexOf(button.dataset.nextUpDifficulty);
+    const answered = quizSession?.answers?.filter(answer => bankResponseComplete(answer?.response)) || [];
+    const accuracy = answered.length
+      ? answered.filter(answer => answer.correct).length / answered.length
+      : 0;
+    selectedTopicDifficulty = accuracy >= 0.7 && currentIndex >= 0 && currentIndex < levels.length - 1
+      ? levels[currentIndex + 1]
+      : levels[Math.max(0, currentIndex)];
+    startTopicQuiz(button.dataset.nextUpTopic, 'quick10');
+  }));
+  document.querySelectorAll('[data-review-topic]').forEach(button => button.addEventListener('click', () =>
+    startTopicReview(button.dataset.reviewTopic)
+  ));
+  document.querySelectorAll('[data-retry-question-content]').forEach(button => button.addEventListener('click', () => {
+    const selected = educationSelectedItem();
+    if (selected) {
+      questionContentErrors.delete(questionSetKey(educationPreferences().levelId, selected.id));
+      loadEducationQuestionData(selected);
+    }
+  }));
   document.querySelectorAll('[data-education-back]').forEach(button => button.addEventListener('click', () => backEducation(button.dataset.educationBack)));
   const educationForm = document.getElementById('education-preferences-form');
   educationForm?.addEventListener('change', event => {

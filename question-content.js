@@ -84,10 +84,13 @@
     };
   }
 
-  function createLoader(fetcher = globalThis.fetch, basePath = 'question-data/') {
+  function createLoader(fetcher = globalThis.fetch, basePath = 'question-data/', manifest = []) {
     const cache = new Map();
     const pending = new Map();
     return Object.freeze({
+      hasDataset(level, subjectId) {
+        return manifest.includes(`${level}|${subjectId}`);
+      },
       async load(level, subjectId) {
         if (!/^[a-z0-9-]+$/i.test(level) || !/^[a-z0-9-]+$/i.test(subjectId)) {
           throw new TypeError('A valid level and subject ID are required to load questions.');

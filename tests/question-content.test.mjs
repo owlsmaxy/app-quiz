@@ -45,7 +45,9 @@ test('lazy loader caches successful data but retries after a network failure', a
   const loader = content.createLoader(async () => {
     calls += 1;
     return { ok: true, json: async () => mathQuestions };
-  }, '/question-data/');
+  }, '/question-data/', ['primary|primary-math-upper']);
+  assert.equal(loader.hasDataset('primary', 'primary-math-upper'), true);
+  assert.equal(loader.hasDataset('primary', 'missing-subject'), false);
   const [first, concurrent] = await Promise.all([
     loader.load('primary', 'primary-math-upper'),
     loader.load('primary', 'primary-math-upper')
