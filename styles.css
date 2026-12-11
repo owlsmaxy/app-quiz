@@ -7387,3 +7387,22 @@ button:not(.switch) {
 }
 .loading-retry-button:hover { filter: brightness(1.12); }
 .loading-retry-button:focus-visible { outline: 2px solid #65d7ff; outline-offset: 3px; }
+
+
+/* OpenStax-style textbook pages inside the education learning flow */
+.textbook-context-label{display:block;margin-top:9px;color:#86a9ce;font-size:.72rem}
+.textbook-side-note{margin:0;color:#a9bfd8;font-size:.84rem;line-height:1.7}
+.textbook-exercises{padding:20px;border:1px solid #24486c;border-radius:14px;background:#0a1c31}
+.textbook-exercises h3{margin:8px 0 16px;color:#eef5ff;font-size:1.2rem}
+.textbook-question{margin:10px 0;border:1px solid #294766;border-radius:11px;background:#0c2038;overflow:hidden}
+.textbook-question>summary{display:flex;align-items:center;gap:10px;padding:14px;color:#eaf3ff;cursor:pointer;list-style:none}
+.textbook-question>summary::-webkit-details-marker,.textbook-answer>summary::-webkit-details-marker{display:none}
+.textbook-question>summary strong{font-size:.86rem;line-height:1.55}
+.textbook-question-body{padding:0 16px 16px;color:#bfd0e4;font-size:.88rem;line-height:1.7}
+.textbook-question-body ol{padding-left:24px}
+.textbook-question-body li{padding:3px 0}
+.textbook-answer{margin-top:12px;padding:12px;border:1px solid #315579;border-radius:9px;background:#102a47}
+.textbook-answer>summary{color:#75d1ff;font-weight:700;cursor:pointer}
+.textbook-answer p{margin:8px 0 0}
+.textbook-reading-page .textbook-exercises h3{color:#eef5ff}
+@media(max-width:620px){.textbook-exercises{padding:14px}.textbook-question>summary{align-items:flex-start;padding:12px}}

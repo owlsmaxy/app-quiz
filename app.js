@@ -368,6 +368,7 @@ function loadState(sourceKey = storageKey) {
 let state = loadState();
 let activePage = 'home';
 let educationStage = null;
+let educationCatalogueTopicId = '';
 let educationSearchQuery = '';
 let educationTopicSearchQuery = '';
 let educationSettingsDraft = null;
@@ -2327,8 +2328,98 @@ function educationTopicCard(selected, topic) {
     <span class="education-topic-progress" aria-label="${progress.attempts ? `${progress.accuracy}% accuracy` : 'No attempts yet'}" style="--progress:${progress.accuracy ?? 0}%"><span>${progress.accuracy === null ? '—' : `${progress.accuracy}%`}</span></span>
   </button>`;
 }
+
+function educationTextbookLevel(preference) {
+  const grade = AtlasEducation.getById(AtlasEducation.grades, preference.gradeId);
+  if (preference.levelId === 'pre-primary') return grade?.id === 'pp2' ? 'pp2' : 'pp1';
+  if (preference.levelId === 'primary') return 'primary';
+  if (preference.levelId === 'secondary') {
+    if (preference.curriculumId === '844-kenya') return '8-4-4';
+    return grade?.stage === 'Senior School' ? 'senior-secondary' : 'junior-secondary';
+  }
+  if (preference.levelId === 'university') return 'undergraduate';
+  return '';
+}
+function educationTextbookSubject(selected) {
+  if (!window.SubjectCatalogue?.allSubjects) return null;
+  const level = educationTextbookLevel(educationPreferences());
+  const normalize = value => String(value || '').toLocaleLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const aliases = { 'mathematical activities': ['mathematical activities', 'mathematics'] };
+  const names = [normalize(selected?.name), ...(aliases[normalize(selected?.name)] || [])];
+  return SubjectCatalogue.allSubjects().find(item => item.level === level && names.includes(normalize(item.name)) && (item.specializations || []).some(area => (area.courses || []).some(course => (course.subtopics || []).length))) || null;
+}
+
+function educationFallbackTextbookPage(selected) {
+  const topics = (selected.topics || []).filter(topic =>
+    !educationTopicSearchQuery.trim() || (topic.name + ' ' + topic.description).toLocaleLowerCase().includes(educationTopicSearchQuery.trim().toLocaleLowerCase())
+  );
+  const groups = topics.reduce((all, topic) => {
+    const firstWord = String(topic.name || 'Course topics').split(/\s+/)[0];
+    const groupName = /^[A-Z]/.test(firstWord) ? 'Course topics' : 'Course topics';
+    if (!all.length) all.push({ name: groupName, items: [] });
+    all[0].items.push(topic);
+    return all;
+  }, []);
+  return '<section class="textbook-subject-hero"><span class="structured-subject-icon">📘</span><div class="structured-subject-copy"><span class="eyebrow">ATLAS LEARN · DIGITAL TEXTBOOK</span><h2>' + escapeHTML(selected.name) + '</h2><p>' + escapeHTML(selected.description || 'Explore the chapters and topics in this subject.') + '</p><div class="structured-subject-stats"><span><strong>' + topics.length + '</strong> sections</span><span><strong>' + topics.reduce((n, topic) => n + educationTopicQuestions(selected, topic).length, 0) + '</strong> practice questions</span></div></div></section>' +
+  '<div class="textbook-layout"><main class="textbook-main"><div class="textbook-toc-heading"><div><span class="eyebrow">TEXTBOOK CONTENTS</span><h2>Table of contents</h2><p>Choose a section to read its introduction and available learning material.</p></div><span class="textbook-total">' + topics.length + ' sections</span></div>' +
+  '<label class="search-box library-search" data-label="Search textbook contents">' + icons.search + '<input id="education-topic-search" type="search" value="' + escapeHTML(educationTopicSearchQuery) + '" placeholder="Search chapters and sections..." aria-label="Search textbook contents"></label>' +
+  (groups.length && topics.length ? '<section class="textbook-part"><header class="textbook-part-heading"><span class="textbook-part-number">CONTENTS</span><div><h3>' + groups[0].name + '</h3><p>Sections available in this selected subject.</p></div></header><details class="textbook-chapter" open><summary><span class="textbook-chapter-number">01</span><span class="textbook-chapter-copy"><strong>Chapter 1: ' + escapeHTML(selected.name) + '</strong><small>' + escapeHTML(selected.description || '') + '</small></span><span class="textbook-chapter-count">' + topics.length + ' sections</span><span class="textbook-chevron">⌄</span></summary><div class="textbook-section-list">' + topics.map((topic, index) => '<button type="button" class="textbook-section-row" data-education-topic="' + escapeHTML(topic.id) + '"><span class="textbook-section-number">1.' + (index + 1) + '</span><span class="textbook-section-copy"><strong>' + escapeHTML(topic.name) + '</strong><small>' + escapeHTML(topic.description || '') + '</small><em>' + educationTopicQuestions(selected, topic).length + ' practice questions</em></span><span class="textbook-section-open">Read →</span></button>').join('') + '</div></details></section>' : '<div class="empty-state"><h3>No matching sections</h3><p>Try another search term.</p></div>') +
+  '</main><aside class="textbook-reference-rail"><section class="study-section"><h2>How to study</h2><p class="textbook-side-note">Open a section to read its topic introduction, learning objectives and available practice. All content stays inside Atlas Learn.</p></section></aside></div>';
+}
+
+function educationTextbookSubjectPage(selected, textbook) {
+  const preference = educationPreferences();
+  const areas = textbook.specializations || [];
+  const chapters = areas.flatMap((area, areaIndex) => (area.courses || []).map((course, courseIndex) => ({
+    area, areaIndex, course, number: areas.slice(0, areaIndex).reduce((sum, item) => sum + (item.courses || []).length, 0) + courseIndex + 1,
+    sections: course.subtopics || []
+  })));
+  const sections = chapters.reduce((sum, chapter) => sum + chapter.sections.length, 0);
+  const notes = chapters.reduce((sum, chapter) => sum + chapter.sections.reduce((n, section) => n + (section.lessons || []).length, 0), 0);
+  const query = educationTopicSearchQuery.trim().toLocaleLowerCase();
+  const visible = chapters.map(chapter => ({ ...chapter, sections: chapter.sections.filter(section =>
+    !query || (chapter.course.name + ' ' + section.name + ' ' + section.description + ' ' + (section.lessons || []).map(lesson => lesson.title + ' ' + lesson.content).join(' ')).toLocaleLowerCase().includes(query)
+  ) })).filter(chapter => chapter.sections.length);
+  const grade = AtlasEducation.getById(AtlasEducation.grades, preference.gradeId);
+  const bookmarked = SubjectCatalogue.isBookmarked(textbook.id, 'subject');
+  const partMarkup = visible.map((chapter, index) => {
+    const sectionMarkup = chapter.sections.map((section, sectionIndex) =>
+      '<button type="button" class="textbook-section-row" data-education-catalogue-topic="' + escapeHTML(section.id) + '">' +
+      '<span class="textbook-section-number">' + chapter.number + '.' + (sectionIndex + 1) + '</span>' +
+      '<span class="textbook-section-copy"><strong>' + escapeHTML(section.name) + '</strong><small>' + escapeHTML(section.description || '') + '</small><em>' +
+      (section.lessons || []).length + ' notes · ' + (section.practiceQuestions || []).length + ' practice questions</em></span><span class="textbook-section-open">Read →</span></button>'
+    ).join('');
+    return '<section class="textbook-part"><header class="textbook-part-heading"><span class="textbook-part-number">PART ' + String(chapter.areaIndex + 1).padStart(2, '0') + '</span><div><h3>' + escapeHTML(chapter.area.name) + '</h3><p>' + escapeHTML(chapter.area.description || '') + '</p></div></header><details class="textbook-chapter" ' + (index === 0 ? 'open' : '') + '><summary><span class="textbook-chapter-number">' + String(chapter.number).padStart(2, '0') + '</span><span class="textbook-chapter-copy"><strong>Chapter ' + chapter.number + ': ' + escapeHTML(chapter.course.name) + '</strong><small>' + escapeHTML(chapter.course.description || '') + '</small></span><span class="textbook-chapter-count">' + chapter.sections.length + ' sections</span><span class="textbook-chevron" aria-hidden="true">⌄</span></summary><div class="textbook-section-list">' + sectionMarkup + '</div></details></section>';
+  }).join('');
+  return '<section class="textbook-subject-hero"><span class="structured-subject-icon">' + escapeHTML(textbook.icon || '📘') + '</span><div class="structured-subject-copy"><span class="eyebrow">ATLAS LEARN · DIGITAL TEXTBOOK</span><h2>' + escapeHTML(selected.name) + '</h2><p>' + escapeHTML(textbook.description || selected.description || '') + '</p><div class="structured-subject-stats"><span><strong>' + chapters.length + '</strong> chapters</span><span><strong>' + sections + '</strong> sections</span><span><strong>' + notes + '</strong> notes</span></div><small class="textbook-context-label">' + escapeHTML(grade?.name || preference.levelId) + ' · ' + escapeHTML(AtlasEducation.getById(AtlasEducation.curricula, preference.curriculumId)?.name || 'Selected curriculum') + '</small></div><button type="button" class="secondary-button" data-toggle-textbook-bookmark="' + escapeHTML(textbook.id) + '">' + (bookmarked ? 'Unsave textbook' : 'Save textbook') + ' ' + icons.book + '</button></section>' +
+  '<div class="textbook-layout"><main class="textbook-main"><div class="textbook-toc-heading"><div><span class="eyebrow">TEXTBOOK CONTENTS</span><h2>Table of contents</h2><p>Open a chapter to see its numbered sections. Select a section to read the lesson.</p></div><span class="textbook-total">' + chapters.length + ' chapters</span></div>' +
+  '<label class="search-box library-search" data-label="Search textbook contents">' + icons.search + '<input id="education-topic-search" type="search" value="' + escapeHTML(educationTopicSearchQuery) + '" placeholder="Search chapters and sections..." aria-label="Search textbook contents"></label>' +
+  (visible.length ? partMarkup : '<div class="empty-state"><h3>No matching sections</h3><p>Try another search term.</p></div>') +
+  '</main><aside class="textbook-reference-rail"><section class="study-section"><div class="section-heading"><div><h2>How to study</h2><p>Follow the sections in order, read the notes and examples, then attempt the practice questions.</p></div></div><p class="textbook-side-note">All available content opens inside Atlas Learn. No external textbook page is required.</p></section></aside></div>';
+}
+function educationTextbookTopicPage(selected, textbook) {
+  const topic = SubjectCatalogue.getTopic(educationCatalogueTopicId);
+  if (!topic) return '<div class="empty-state"><h3>Section unavailable</h3><p>Return to the table of contents and choose another section.</p></div>';
+  const course = topic.course || {};
+  const lessons = topic.lessons || [];
+  const questions = topic.practiceQuestions || [];
+  const questionMarkup = questions.length ? questions.map((question, index) => {
+    const options = Array.isArray(question.options) ? question.options : [];
+    return '<section class="textbook-question" data-textbook-question data-correct-answer="' + escapeHTML(question.answer) + '" data-answer-explanation="' + escapeHTML(question.explanation || '') + '"><div class="textbook-question-prompt"><span class="textbook-section-number">Q' + (index + 1) + '</span><strong>' + escapeHTML(question.prompt) + '</strong></div><div class="textbook-question-body">' +
+      (options.length ? options.map((option, optionIndex) => '<label class="textbook-answer-option"><input type="radio" name="textbook-' + escapeHTML(question.id || (topic.id + '-' + index)) + '" value="' + escapeHTML(option) + '"><span>' + String.fromCharCode(65 + optionIndex) + '. ' + escapeHTML(option) + '</span></label>').join('') : '<p class="textbook-side-note">Write your answer in your notebook, then reveal the worked answer below.</p>') +
+      '<button type="button" class="secondary-button textbook-check-answer" data-textbook-check>Check answer</button><p class="textbook-feedback" data-textbook-feedback aria-live="polite" hidden></p><details class="textbook-answer"><summary>Show worked answer</summary><p><strong>Answer:</strong> ' + escapeHTML(question.answer) + '</p><p>' + escapeHTML(question.explanation || '') + '</p></details></div></section>';
+  }).join('') : '<p class="textbook-side-note">Practice questions have not yet been added to this section.</p>';
+  const lessonMarkup = lessons.length ? lessons.map((lesson, index) =>
+    '<section class="textbook-note-section"><span class="textbook-note-label">' + String(index + 1).padStart(2, '0') + ' · STUDY NOTE</span><h3>' + escapeHTML(lesson.title) + '</h3><p>' + escapeHTML(lesson.content) + '</p></section>'
+  ).join('') : '<section class="textbook-note-section"><h3>Study notes</h3><p>Detailed notes for this section are still being prepared. The topic outline is available above.</p></section>';
+  return '<article class="textbook-reading-page"><div class="study-note-meta"><span class="eyebrow">' + escapeHTML(course.name || 'TEXTBOOK SECTION') + '</span><span>' + (topic.verified === false ? 'Draft content' : 'Atlas Learn content') + '</span></div><div class="textbook-reading-heading"><span class="textbook-reading-kicker">' + escapeHTML(selected.name) + ' · ' + escapeHTML(textbook.name) + '</span><h2>' + escapeHTML(topic.name) + '</h2><p>' + escapeHTML(topic.description || '') + '</p></div><div class="textbook-reading-content"><section class="textbook-note-section"><span class="textbook-note-label">SECTION INTRODUCTION</span><h3>Understanding this topic</h3><p>' + escapeHTML(topic.description || 'Study the concepts and examples in this section.') + '</p></section>' + lessonMarkup + '<section class="textbook-note-section textbook-note-check"><span class="textbook-note-label">SECTION SUMMARY</span><h3>Review what you learned</h3><p>' + escapeHTML(lessons.length ? lessons.length + ' study note(s) covered in this section. Re-read the explanations and examples before attempting the questions.' : topic.description || '') + '</p></section><section class="textbook-exercises"><span class="textbook-note-label">PRACTICE · CHECK YOUR UNDERSTANDING</span><h3>Section exercises</h3>' + questionMarkup + '</section></div><section class="study-note-next"><h3>Continue learning</h3><p>Return to the contents to choose another section in this chapter.</p><button type="button" class="primary-button" data-back-to-education-textbook>Back to table of contents ' + icons.arrow + '</button></section></article>';
+}
+
 function educationSubjectPage(selected) {
   const preference = educationPreferences();
+  const textbook = educationTextbookSubject(selected);
+  if (textbook) return educationTextbookSubjectPage(selected, textbook);
+  return educationFallbackTextbookPage(selected);
   const topics = selected.topics.filter(topic => `${topic.name} ${topic.description}`.toLocaleLowerCase().includes(educationTopicSearchQuery.trim().toLocaleLowerCase()));
   const allQuestions = selected.topics.flatMap(topic => educationTopicQuestions(selected, topic));
   const overallProgress = AtlasSubjectLearning.topicProgress(allQuestions, state.questionStats);
@@ -2501,6 +2592,12 @@ function educationPage() {
   if (educationStage === 'topic') {
     return `${header('TOPIC', selected?.topics.find(item => item.id === preference.topicId)?.name || 'Learning topic', 'Explore this sample topic within the selected subject.', 'subject')}
       ${educationTopicPage(selected)}`;
+  }
+  if (educationStage === 'catalogue-topic') {
+    const textbook = educationTextbookSubject(selected);
+    const topic = SubjectCatalogue.getTopic(educationCatalogueTopicId);
+    return `${header('TEXTBOOK SECTION', topic?.name || 'Learning section', 'Read the lesson notes and practise inside Atlas Learn.', 'subject')}
+      ${textbook ? educationTextbookTopicPage(selected, textbook) : '<div class="empty-state"><h3>Textbook unavailable</h3><p>Return to the subject contents.</p></div>'}`;
   }
   educationStage = educationInitialStage();
   return educationPage();
@@ -5106,6 +5203,43 @@ function bindPageInteractions() {
   document.querySelectorAll('[data-education-subject]').forEach(card => card.addEventListener('click', () => openEducationSubject(card.dataset.educationSubject)));
   document.querySelectorAll('[data-recent-subject]').forEach(card => card.addEventListener('click', () => openRecentEducationSubject(card.dataset.recentSubject)));
   document.querySelectorAll('[data-education-topic]').forEach(card => card.addEventListener('click', () => openEducationTopic(card.dataset.educationTopic)));
+  document.querySelectorAll('[data-education-catalogue-topic]').forEach(button => button.addEventListener('click', () => {
+    const topic = SubjectCatalogue.getTopic(button.dataset.educationCatalogueTopic);
+    if (!topic) { showToast('This textbook section is unavailable.', 'warning'); return; }
+    educationCatalogueTopicId = topic.id;
+    educationStage = 'catalogue-topic';
+    render();
+  }));
+  document.querySelectorAll('[data-textbook-check]').forEach(button => button.addEventListener('click', () => {
+    const question = button.closest('[data-textbook-question]');
+    const feedback = question?.querySelector('[data-textbook-feedback]');
+    const selectedAnswer = question?.querySelector('input[type="radio"]:checked');
+    if (!question || !feedback) return;
+    if (!selectedAnswer) {
+      feedback.textContent = 'Choose an answer first, then check it.';
+      feedback.hidden = false;
+      feedback.dataset.result = 'pending';
+      return;
+    }
+    const correct = selectedAnswer.value === question.dataset.correctAnswer;
+    feedback.textContent = correct
+      ? 'Correct! ' + (question.dataset.answerExplanation || '')
+      : 'Not quite. Review the worked answer below and try another question.';
+    feedback.hidden = false;
+    feedback.dataset.result = correct ? 'correct' : 'incorrect';
+  }));
+  document.querySelectorAll('[data-back-to-education-textbook]').forEach(button => button.addEventListener('click', () => {
+    educationCatalogueTopicId = '';
+    educationStage = 'subject';
+    render();
+  }));
+  document.querySelectorAll('[data-toggle-textbook-bookmark]').forEach(button => button.addEventListener('click', () => {
+    const textbook = SubjectCatalogue.getSubject(button.dataset.toggleTextbookBookmark);
+    if (!textbook) return;
+    const saved = SubjectCatalogue.toggleBookmark(textbook.id, 'subject', textbook.name);
+    showToast(saved ? 'Textbook saved.' : 'Textbook removed from saved items.', 'success');
+    render();
+  }));
   document.querySelectorAll('[data-education-grade-tab]').forEach(button => button.addEventListener('click', () => switchEducationGrade(button.dataset.educationGradeTab)));
   document.querySelectorAll('[data-topic-sublevel]').forEach(button => button.addEventListener('click', () => {
     selectedTopicDifficulty = button.dataset.topicSublevel;
