@@ -12,10 +12,10 @@
   --cherry-soft: rgba(23, 105, 224, 0.16);
   --success: #2FBF71;
   --warning: #F2B33D;
-  --danger: #FF5A74;
+  --danger: #E5484D;
   --success-soft: rgba(47, 191, 113, 0.12);
   --warning-soft: rgba(242, 179, 61, 0.14);
-  --danger-soft: rgba(255, 90, 116, 0.14);
+  --danger-soft: rgba(229, 72, 77, 0.14);
   --white: #FFFFFF;
   --light-bg: #F4F4F5;
   --light-secondary: #5B5D63;
@@ -29,12 +29,12 @@
   --jet-600-rgb: 46, 47, 52;
   --smoke-500-rgb: 154, 156, 162;
   --smoke-300-rgb: 214, 215, 218;
-  --cherry-500-rgb: 210, 4, 45;
-  --cherry-400-rgb: 227, 32, 63;
-  --cherry-300-rgb: 255, 90, 116;
+  --cherry-500-rgb: 23, 105, 224;
+  --cherry-400-rgb: 37, 139, 255;
+  --cherry-300-rgb: 0, 200, 232;
   --success-rgb: 47, 191, 113;
   --warning-rgb: 242, 179, 61;
-  --danger-rgb: 255, 90, 116;
+  --danger-rgb: 229, 72, 77;
   --bg: var(--jet-900);
   --surface: var(--jet-800);
   --surface-soft: var(--jet-800);
@@ -6681,4 +6681,17 @@ button:not(.switch) {
 .theme-light .user-avatar,
 .theme-light .top-avatar {
   color: #FFFFFF;
+}
+
+
+/* Stronger primary-action hierarchy */
+.primary-button {
+  color: #FFFFFF !important;
+  background: linear-gradient(135deg, #1769E0, #258BFF) !important;
+  border-color: #258BFF !important;
+  box-shadow: 0 8px 22px rgba(23, 105, 224, 0.24);
+}
+.primary-button:hover:not(:disabled) {
+  background: linear-gradient(135deg, #258BFF, #00AFCF) !important;
+  box-shadow: 0 10px 28px rgba(23, 105, 224, 0.32);
 }
