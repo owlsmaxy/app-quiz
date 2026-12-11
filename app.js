@@ -2348,6 +2348,25 @@ function educationTextbookSubject(selected) {
   const names = [normalize(selected?.name), ...(aliases[normalize(selected?.name)] || [])];
   return SubjectCatalogue.allSubjects().find(item => item.level === level && names.includes(normalize(item.name)) && (item.specializations || []).some(area => (area.courses || []).some(course => (course.subtopics || []).length))) || null;
 }
+
+function educationFallbackTextbookPage(selected) {
+  const topics = (selected.topics || []).filter(topic =>
+    !educationTopicSearchQuery.trim() || (topic.name + ' ' + topic.description).toLocaleLowerCase().includes(educationTopicSearchQuery.trim().toLocaleLowerCase())
+  );
+  const groups = topics.reduce((all, topic) => {
+    const firstWord = String(topic.name || 'Course topics').split(/\s+/)[0];
+    const groupName = /^[A-Z]/.test(firstWord) ? 'Course topics' : 'Course topics';
+    if (!all.length) all.push({ name: groupName, items: [] });
+    all[0].items.push(topic);
+    return all;
+  }, []);
+  return '<section class="textbook-subject-hero"><span class="structured-subject-icon">📘</span><div class="structured-subject-copy"><span class="eyebrow">ATLAS LEARN · DIGITAL TEXTBOOK</span><h2>' + escapeHTML(selected.name) + '</h2><p>' + escapeHTML(selected.description || 'Explore the chapters and topics in this subject.') + '</p><div class="structured-subject-stats"><span><strong>' + topics.length + '</strong> sections</span><span><strong>' + topics.reduce((n, topic) => n + educationTopicQuestions(selected, topic).length, 0) + '</strong> practice questions</span></div></div></section>' +
+  '<div class="textbook-layout"><main class="textbook-main"><div class="textbook-toc-heading"><div><span class="eyebrow">TEXTBOOK CONTENTS</span><h2>Table of contents</h2><p>Choose a section to read its introduction and available learning material.</p></div><span class="textbook-total">' + topics.length + ' sections</span></div>' +
+  '<label class="search-box library-search" data-label="Search textbook contents">' + icons.search + '<input id="education-topic-search" type="search" value="' + escapeHTML(educationTopicSearchQuery) + '" placeholder="Search chapters and sections..." aria-label="Search textbook contents"></label>' +
+  (groups.length && topics.length ? '<section class="textbook-part"><header class="textbook-part-heading"><span class="textbook-part-number">CONTENTS</span><div><h3>' + groups[0].name + '</h3><p>Sections available in this selected subject.</p></div></header><details class="textbook-chapter" open><summary><span class="textbook-chapter-number">01</span><span class="textbook-chapter-copy"><strong>Chapter 1: ' + escapeHTML(selected.name) + '</strong><small>' + escapeHTML(selected.description || '') + '</small></span><span class="textbook-chapter-count">' + topics.length + ' sections</span><span class="textbook-chevron">⌄</span></summary><div class="textbook-section-list">' + topics.map((topic, index) => '<button type="button" class="textbook-section-row" data-education-topic="' + escapeHTML(topic.id) + '"><span class="textbook-section-number">1.' + (index + 1) + '</span><span class="textbook-section-copy"><strong>' + escapeHTML(topic.name) + '</strong><small>' + escapeHTML(topic.description || '') + '</small><em>' + educationTopicQuestions(selected, topic).length + ' practice questions</em></span><span class="textbook-section-open">Read →</span></button>').join('') + '</div></details></section>' : '<div class="empty-state"><h3>No matching sections</h3><p>Try another search term.</p></div>') +
+  '</main><aside class="textbook-reference-rail"><section class="study-section"><h2>How to study</h2><p class="textbook-side-note">Open a section to read its topic introduction, learning objectives and available practice. All content stays inside Atlas Learn.</p></section></aside></div>';
+}
+
 function educationTextbookSubjectPage(selected, textbook) {
   const preference = educationPreferences();
   const areas = textbook.specializations || [];
@@ -2399,6 +2418,7 @@ function educationSubjectPage(selected) {
   const preference = educationPreferences();
   const textbook = educationTextbookSubject(selected);
   if (textbook) return educationTextbookSubjectPage(selected, textbook);
+  return educationFallbackTextbookPage(selected);
   const topics = selected.topics.filter(topic => `${topic.name} ${topic.description}`.toLocaleLowerCase().includes(educationTopicSearchQuery.trim().toLocaleLowerCase()));
   const allQuestions = selected.topics.flatMap(topic => educationTopicQuestions(selected, topic));
   const overallProgress = AtlasSubjectLearning.topicProgress(allQuestions, state.questionStats);
