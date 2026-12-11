@@ -972,7 +972,7 @@ function membershipGateMarkup(feature) {
       <div class="eyebrow">ATLAS LEARN · PREMIUM</div><h2 id="membership-gate-title">${content.title}</h2>
       <p id="membership-gate-description">${content.description}</p>${quota}
       <ul>${content.benefits.map(benefit => `<li><span aria-hidden="true">✓</span>${benefit}</li>`).join('')}</ul>
-      <div class="membership-gate-actions"><button type="button" class="primary-button gold-button" data-membership-upgrade>Explore Premium ${icons.arrow}</button>
+      <div class="membership-gate-actions"><button type="button" class="primary-button premium-button" data-membership-upgrade>Explore Premium ${icons.arrow}</button>
       <button type="button" class="secondary-button" data-close-membership-gate>Continue with Free</button></div>
       <small>Demo mode only. No payment is collected or verified.</small>
     </section>
@@ -1509,10 +1509,10 @@ function dashboardPage() {
       </article>
     </section>
     <section class="stat-grid dashboard-stat-grid" aria-label="Learning overview">
-      ${statCard('play', 'purple', 'Quizzes attempted', state.stats.quizzes || '—', state.stats.quizzes ? `${state.history.length} score${state.history.length === 1 ? '' : 's'} recorded` : 'Your first quiz is ready')}
-      ${statCard('target', 'blue', 'Average score', average === null ? '—' : `${average}%`, average === null ? 'Complete a quiz to get started' : `Across ${state.history.length} quizzes`)}
-      ${statCard('clock', 'green', 'Learning time', elapsedSeconds ? formatLearningDuration(elapsedSeconds) : '—', elapsedSeconds ? 'Time in completed sessions' : 'Tracked from your next quiz') }
-      ${statCard('chart', 'orange', 'Topics completed', state.topicCompletions.length || '—', state.topicCompletions.length ? 'Unique topics mastered' : 'Explore a topic to begin')}
+      ${statCard('play', 'brand', 'Quizzes attempted', state.stats.quizzes || '—', state.stats.quizzes ? `${state.history.length} score${state.history.length === 1 ? '' : 's'} recorded` : 'Your first quiz is ready')}
+      ${statCard('target', 'brand', 'Average score', average === null ? '—' : `${average}%`, average === null ? 'Complete a quiz to get started' : `Across ${state.history.length} quizzes`)}
+      ${statCard('clock', 'success', 'Learning time', elapsedSeconds ? formatLearningDuration(elapsedSeconds) : '—', elapsedSeconds ? 'Time in completed sessions' : 'Tracked from your next quiz') }
+      ${statCard('chart', 'warning', 'Topics completed', state.topicCompletions.length || '—', state.topicCompletions.length ? 'Unique topics mastered' : 'Explore a topic to begin')}
     </section>
     <section class="dashboard-grid dashboard-main-grid">
       <article class="section-card dashboard-subjects-card" style="grid-column: 1 / -1;">
@@ -1564,7 +1564,7 @@ function dashboardPage() {
             const value = index === 0 ? state.stats.quizzes : index === 1 ? state.topicCompletions.length : streak;
             const max = Math.max(10, value * 1.5);
             const pct = Math.min(100, Math.round((value / max) * 100));
-            const tone = index === 0 ? 'cyan' : index === 1 ? 'purple' : 'green';
+            const tone = index === 0 ? 'brand' : index === 1 ? 'smoke' : 'success';
             return `<div class="progress-bar ${tone}" style="height:${pct}%"><span class="progress-bar-label">${label}</span></div>`;
           }).join('')}
         </div>
@@ -1653,7 +1653,7 @@ function explorePage() {
     return categoryMatch && searchMatch;
   });
   return `${pageHeading('KEEP YOUR CURIOSITY CLOSE', 'Explore quizzes', 'Short, thoughtful sessions to grow your knowledge.', '<div class="heading-actions"><button type="button" class="primary-button" data-start-quick10>Quick 10</button><button type="button" class="secondary-button" data-start-endless>Endless practice</button><button type="button" class="secondary-button" data-page="quiz-builder">Build a custom quiz</button><button type="button" class="secondary-button" data-page="categories">Browse categories</button></div>')}
-    <div class="filter-bar"><label class="search-box">${icons.search}<input id="quiz-search" type="search" value="${escapeHTML(searchQuery)}" placeholder="Search quizzes..." aria-label="Search quizzes"></label>
+    <div class="filter-bar"><label class="search-box" data-label="Search quizzes">${icons.search}<input id="quiz-search" type="search" value="${escapeHTML(searchQuery)}" placeholder="Search quizzes..." aria-label="Search quizzes"></label>
       <button class="filter-chip ${selectedCategory === 'all' ? 'active' : ''}" data-category-filter="all">All topics</button>
       ${categories.map(category => `<button class="filter-chip ${selectedCategory === category.id ? 'active' : ''}" data-category-filter="${category.id}">${category.emoji} ${category.name}</button>`).join('')}
     </div>
@@ -2172,7 +2172,7 @@ function educationSubjectCards(items, unit = false) {
     .filter(item => item && items.some(current => current.id === item.id) && (!query || `${item.name} ${item.description}`.toLocaleLowerCase().includes(query)));
   const filtered = items.filter(item =>
     (!recentIds.has(item.id) || query) && `${item.name} ${item.description}`.toLocaleLowerCase().includes(query));
-  return `<label class="education-search">${icons.search}<input id="education-subject-search" type="search" value="${escapeHTML(educationSearchQuery)}" placeholder="Search subjects..." aria-label="Search subjects"></label>
+  return `<label class="education-search" data-label="Search subjects">${icons.search}<input id="education-subject-search" type="search" value="${escapeHTML(educationSearchQuery)}" placeholder="Search subjects..." aria-label="Search subjects"></label>
     ${!query && recent.length ? `<section class="education-recent"><h3>Recently accessed</h3><div class="education-card-grid">${recent.map(item => educationCard(item.id, item.name, item.description, unit ? '📘' : AtlasEducation.subjects.find(subject => subject.id === item.id)?.icon || '📘', 'data-education-subject')).join('')}</div></section>` : ''}
     ${filtered.length
       ? `<div class="education-card-grid">${filtered.map(item => educationCard(item.id, item.name, item.description, unit ? '📘' : item.icon, 'data-education-subject')).join('')}</div>`
@@ -2306,7 +2306,7 @@ function educationSubjectPage(selected) {
     <section class="education-detail-card"><span class="education-card-icon">${AtlasEducation.subjects.find(item => item.id === selected.id)?.icon || '📘'}</span><div><span class="education-detail-kicker">${preference.levelId === 'university' ? 'ACADEMIC UNIT' : 'SUBJECT · SAMPLE CONTENT'}</span><h2>${escapeHTML(selected.name)}</h2><p>${escapeHTML(selected.description)}</p></div></section>
     <section class="education-subject-start"><div><span class="eyebrow">YOUR NEXT STEP</span><h2>${nextTopic ? 'Ready to practise?' : 'A clear place to begin'}</h2><p>${nextTopic ? 'Continue with a focused topic quiz, then explore the other learning areas.' : 'Choose a topic below. We’ll show you clearly whether practice questions are available.'}</p></div>${startButton}</section>
     ${loadNotice}
-    <div class="education-topic-heading"><div><h2>Units and topics</h2><p>${topics.length ? 'Choose one topic at a time. Topics without a reviewed-sized question set are marked Coming soon.' : 'No topics match this search.'}</p></div><label class="education-search">${icons.search}<input id="education-topic-search" type="search" value="${escapeHTML(educationTopicSearchQuery)}" placeholder="Search topics..." aria-label="Search topics"></label></div>
+    <div class="education-topic-heading"><div><h2>Units and topics</h2><p>${topics.length ? 'Choose one topic at a time. Topics without a reviewed-sized question set are marked Coming soon.' : 'No topics match this search.'}</p></div><label class="education-search" data-label="Search topics">${icons.search}<input id="education-topic-search" type="search" value="${escapeHTML(educationTopicSearchQuery)}" placeholder="Search topics..." aria-label="Search topics"></label></div>
     ${topics.length ? `<details class="education-unit" open><summary><span>Course topics</span><span>${topics.length} topic${topics.length === 1 ? '' : 's'} · ${unitProgressLabel}</span></summary><div class="education-topic-list">${topics.map(topic => educationTopicCard(selected, topic)).join('')}</div></details>` : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No topics found</h3><p>Try another topic name.</p></div>'}
     ${topics.length ? '<section class="education-exam-practice"><h3>Exam practice</h3><p>Timed assessments and past-paper-style practice will appear when reviewed question sets are available.</p><span class="education-coming-soon">Past-paper style · Coming soon</span></section>' : ''}
     ${educationContentNotice()}`;
@@ -2668,6 +2668,14 @@ function openEducationTopic(id) {
   loadEducationQuestionData(selected);
 }
 function educationPreferenceSelect(name, label, options, current, required = false) {
+  const selectableOptions = options.filter(option => String(option.id || ''));
+  if (selectableOptions.length >= 6) {
+    const inputId = `education-${name}-search`;
+    const listId = `education-${name}-options`;
+    const selected = selectableOptions.find(option => option.id === current);
+    const optionMarkup = selectableOptions.map((option, index) => `<div id="${listId}-${index}" role="option" aria-selected="${option.id === current}" data-combobox-option data-value="${escapeHTML(option.id)}">${escapeHTML(option.name)}</div>`).join('');
+    return `<div class="field searchable-select" data-combobox data-combobox-options="${escapeHTML(JSON.stringify(selectableOptions))}"><label for="${inputId}">${label}</label><input id="${inputId}" type="text" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false" aria-controls="${listId}" autocomplete="off" value="${escapeHTML(selected?.name || '')}" ${required ? 'required aria-required="true"' : ''} data-combobox-input><input type="hidden" id="education-${name}" name="${name}" value="${escapeHTML(current || '')}" data-combobox-value><div id="${listId}" class="combobox-options" role="listbox" hidden>${optionMarkup}</div><span class="combobox-empty" role="status" hidden>No results found.</span></div>`;
+  }
   return `<div class="field"><label for="education-${name}">${label}</label><select id="education-${name}" name="${name}" ${required ? 'required' : ''}>${options.map(option => `<option value="${escapeHTML(option.id)}" ${option.id === current ? 'selected' : ''}>${escapeHTML(option.name)}</option>`).join('')}</select></div>`;
 }
 function educationPreferenceForm() {
@@ -2697,7 +2705,7 @@ function educationPreferenceForm() {
   const selectedSubjects = new Set(preference.preferredSubjectIds || []);
   const selectedCountry = preference.countryId === 'KE' ? 'KE' : 'OTHER';
   const countryOptions = [{ id: 'KE', name: 'Kenya' }, { id: 'OTHER', name: 'Other country' }];
-  return `<form class="settings-card education-preferences-form" id="education-preferences-form">
+  return `<form class="settings-card education-preferences-form ${educationSettingsDraft ? 'is-dirty' : ''}" id="education-preferences-form" data-settings-form>
     <div class="settings-card-head"><span class="settings-card-icon">🎓</span><div><h3>Education preferences</h3><p>Choose a country, curriculum, level, grade and preferred subjects. Changing these choices never removes quiz results, achievements or certificates.</p></div></div>
     <div class="education-preference-grid">
       ${educationPreferenceSelect('country', 'Country', countryOptions, selectedCountry, true)}
@@ -2713,10 +2721,12 @@ function educationPreferenceForm() {
       ${selectedPathway ? educationPreferenceSelect('combination', 'Subject combination', [{ id: '', name: 'Select a combination' }, ...selectedPathway.combinations], preference.combinationId) : ''}
       ${preference.levelId === 'university' && programme && preference.academicYearId ? educationPreferenceSelect('semester', 'Semester', [{ id: '', name: 'Select a semester' }, ...[...new Set(programme.units.filter(item => item.academicYearId === preference.academicYearId).map(item => item.semesterId))].map(id => ({ id, name: `Semester ${id.slice(-1)}` }))], preference.semesterId) : ''}
       <fieldset class="education-subject-preferences"><legend>Preferred subjects</legend><p>Select one or more from the sample catalog.</p>
-        <div class="education-preferred-subjects">${uniqueSubjects.length ? uniqueSubjects.map(item => `<label><input type="checkbox" name="preferredSubjectIds" value="${escapeHTML(item.id)}" ${selectedSubjects.has(item.id) ? 'checked' : ''}><span>${escapeHTML(item.name)}</span></label>`).join('') : '<span>Choose an education level, curriculum and grade or academic programme first.</span>'}</div>
+        ${uniqueSubjects.length >= 6 ? `<label class="education-search" data-label="Filter preferred subjects">${icons.search}<input type="search" aria-label="Filter preferred subjects" data-preferred-subject-filter data-options="${escapeHTML(JSON.stringify(uniqueSubjects.map(item => ({ id: item.id, name: item.name }))))}"></label>` : ''}
+        <div class="education-preferred-subjects">${uniqueSubjects.length ? uniqueSubjects.map(item => `<label data-preferred-subject-option="${escapeHTML(item.id)}"><input type="checkbox" name="preferredSubjectIds" value="${escapeHTML(item.id)}" ${selectedSubjects.has(item.id) ? 'checked' : ''}><span>${escapeHTML(item.name)}</span></label>`).join('') : '<span>Choose an education level, curriculum and grade or academic programme first.</span>'}</div>
+        ${uniqueSubjects.length >= 6 ? '<span class="combobox-empty" hidden data-preferred-subject-empty>No subjects match.</span>' : ''}
       </fieldset>
     </div>
-    <div class="form-actions"><button type="submit" class="primary-button">Save education preferences</button><span class="form-footnote">Saved locally with your learning profile.</span></div>
+    <div class="form-actions settings-form-actions settings-save-bar"><span class="unsaved-message" role="status" ${educationSettingsDraft ? '' : 'hidden'} data-unsaved-message>Unsaved changes</span><button type="submit" class="primary-button">Save changes</button><span class="form-footnote">Saved locally with your learning profile.</span></div>
     ${educationContentNotice()}</form>`;
 }
 
@@ -2893,7 +2903,7 @@ function quizBuilderPage() {
         <div class="form-actions"><button type="button" class="secondary-button" data-preview-generated ${count > eligiblePool.length ? 'disabled' : ''}>Preview quiz</button><button type="button" class="primary-button" data-start-generated ${eligiblePool.length && draft.preview && count <= eligiblePool.length ? '' : 'disabled'}>Start ${draft.mode === 'assessment' ? 'assessment' : 'practice'} ${icons.arrow}</button></div>
         ${draft.preview ? `<section class="quiz-preview" aria-live="polite"><h3>Quiz preview</h3><p>${requestedQuestions.length} question${requestedQuestions.length === 1 ? '' : 's'} · ${escapeHTML(draft.mode)} · ${draft.timeLimit ? `${draft.timeLimit} minute timer` : 'untimed'} · ${draft.difficulty === 'adaptive' ? `adaptive (${escapeHTML(selectedDifficulty)})` : escapeHTML(draft.difficulty)}</p>${requestedQuestions.length ? `<ol>${requestedQuestions.map(item => `<li>${escapeHTML(item.prompt)} <small>${escapeHTML(item.type.replaceAll('-', ' '))} · ${escapeHTML(item.difficulty)}</small></li>`).join('')}</ol>` : '<p>No matching questions are available to preview. Try another subject, topic or difficulty.</p>'}</section>` : ''}
       </section>
-      <aside class="quiz-search-panel"><h2>Discover learning content</h2><p>Search subjects, topics, concepts and available practice questions.</p><label class="search-box">${icons.search}<input type="search" id="builder-search" value="${escapeHTML(quizBuilderSearch)}" placeholder="e.g. fractions, cells, variables" aria-label="Search subjects, topics, concepts and questions"></label>
+      <aside class="quiz-search-panel"><h2>Discover learning content</h2><p>Search subjects, topics, concepts and available practice questions.</p><label class="search-box" data-label="Search learning content">${icons.search}<input type="search" id="builder-search" value="${escapeHTML(quizBuilderSearch)}" placeholder="e.g. fractions, cells, variables" aria-label="Search subjects, topics, concepts and questions"></label>
         ${quizBuilderSearch.trim() ? queryResults.length ? `<div class="quiz-search-results">${queryResults.map(result => `<article class="quiz-search-result"><span class="eyebrow">${escapeHTML(result.grade.name)} · ${escapeHTML(result.subject.name)}</span><strong>${escapeHTML(result.topic.name)}</strong><p>${escapeHTML(result.topic.description)}</p><small>${result.questions.length} matching sample question${result.questions.length === 1 ? '' : 's'}</small><button type="button" class="text-button" data-search-result="${escapeHTML(result.grade.id)}|${escapeHTML(result.subject.id)}|${escapeHTML(result.topic.id)}">Use this topic ${icons.arrow}</button></article>`).join('')}</div>` : '<div class="empty-state"><p>No matching sample subjects or topics. Try another search.</p></div>' : '<div class="quiz-search-hint">Results are drawn from the sample learning catalog and question bank.</div>'}
       </aside>
     </div>
@@ -3593,7 +3603,7 @@ function rewardsPage() {
   const monthlyDone = monthCount >= 10;
   const achievementItems = achievements();
   return `${pageHeading('SMALL STEPS. REAL PROGRESS.', 'Your rewards', 'Every badge and XP point comes from a quiz you completed.')}
-    <section class="rewards-hero"><div class="level-card"><div class="level-top"><div><div class="eyebrow" style="color:rgba(255,255,255,.7)">YOUR CURRENT LEVEL</div><div class="level-number">Level ${level.level}</div></div><span class="level-badge">✦</span></div><h3>Curious Explorer</h3><p>${level.next - level.current} XP to your next level</p><div class="xp-track"><span style="width:${level.current / level.next * 100}%"></span></div><div class="xp-label"><span>${level.current} XP</span><span>${level.next} XP</span></div></div>
+    <section class="rewards-hero"><div class="level-card"><div class="level-top"><div><div class="eyebrow" style="color:var(--smoke-300)">YOUR CURRENT LEVEL</div><div class="level-number">Level ${level.level}</div></div><span class="level-badge">✦</span></div><h3>Curious Explorer</h3><p>${level.next - level.current} XP to your next level</p><div class="xp-track"><span style="width:${level.current / level.next * 100}%"></span></div><div class="xp-label"><span>${level.current} XP</span><span>${level.next} XP</span></div></div>
       <div class="challenge-panel"><h3>This week, this month</h3><p>Choose a little challenge and make learning part of your rhythm.</p>
         <div class="challenge-item"><span class="challenge-icon">📅</span><div class="challenge-copy"><strong>Weekly Wonder</strong><span>${weeklyDone ? 'Completed this week!' : `${Math.min(weekCount, 3)} of 3 quizzes this week`}</span></div><span class="challenge-reward">${weeklyDone ? '✓ Done' : `+${3 - Math.min(weekCount, 3)} to go`}</span></div>
         <div class="challenge-item"><span class="challenge-icon">🌙</span><div class="challenge-copy"><strong>Monthly Explorer</strong><span>${monthlyDone ? 'Completed this month!' : `${Math.min(monthCount, 10)} of 10 quizzes this month`}</span></div><span class="challenge-reward">${monthlyDone ? '✓ Done' : `+${10 - Math.min(monthCount, 10)} to go`}</span></div>
@@ -3665,10 +3675,10 @@ function profilePage() {
   const syncStatus = cloudSyncReady ? 'Your progress is synced to your Atlas Learn account. A local cache is kept for offline use.' : 'Your guest progress is kept on this device until cloud sync is confirmed.';
   return `${pageHeading('YOUR LEARNING, YOUR WAY', 'My profile', connectedAccount ? 'Your profile and learning progress are connected to your account.' : 'A personal snapshot of your progress on this device.', '<button type="button" class="secondary-button" data-page="settings">Learning preferences</button>')}
     <section class="profile-hero"><div class="profile-avatar-large">${escapeHTML(initials(state.profile.name))}</div><div class="profile-info"><h2>${name}</h2><p>${email || 'No email added'} · ${connectedAccount ? 'Atlas Learn account' : 'Guest profile'}</p><span class="profile-tag ${membership.isActive ? 'premium-profile-tag' : ''}">${membership.isActive ? '♛' : '✦'} ${membershipLabel}</span></div><button type="button" class="secondary-button" data-page="premium">Manage membership</button><button type="button" class="secondary-button" data-scroll-edit>Edit profile</button></section>
-    <section class="membership-management ${membership.isExpired ? 'expired' : ''}" aria-label="Membership details"><div><span class="eyebrow">${membership.isExpired ? 'PREVIOUS DEMO MEMBERSHIP EXPIRED' : 'CURRENT MEMBERSHIP'}</span><h2>${membership.isActive ? `Atlas Plus ${membership.plan === 'yearly' ? 'Yearly' : 'Monthly'}` : membership.isExpired ? `Free · Previous Atlas Plus ${membership.plan === 'yearly' ? 'Yearly' : 'Monthly'}` : 'Free membership'}</h2><p>${membership.isActive || membership.isExpired ? `Started ${formatMembershipDate(membership.startedAt)} · ${membership.isExpired ? 'Expired' : 'Access ends'} ${formatMembershipDate(membership.expiresAt)}` : `${freeQuizAttemptsUsed()} of ${membershipConfig.freeMonthlyQuizLimit} Free quiz starts used this month. Your learning progress stays saved if you change plans.`}</p></div><button type="button" class="${membership.isExpired ? 'primary-button gold-button' : 'secondary-button'}" data-page="premium">${membership.isActive ? 'Manage plan' : membership.isExpired ? 'Choose a plan again' : 'Compare plans'} ${icons.arrow}</button></section>
+    <section class="membership-management ${membership.isExpired ? 'expired' : ''}" aria-label="Membership details"><div><span class="eyebrow">${membership.isExpired ? 'PREVIOUS DEMO MEMBERSHIP EXPIRED' : 'CURRENT MEMBERSHIP'}</span><h2>${membership.isActive ? `Atlas Plus ${membership.plan === 'yearly' ? 'Yearly' : 'Monthly'}` : membership.isExpired ? `Free · Previous Atlas Plus ${membership.plan === 'yearly' ? 'Yearly' : 'Monthly'}` : 'Free membership'}</h2><p>${membership.isActive || membership.isExpired ? `Started ${formatMembershipDate(membership.startedAt)} · ${membership.isExpired ? 'Expired' : 'Access ends'} ${formatMembershipDate(membership.expiresAt)}` : `${freeQuizAttemptsUsed()} of ${membershipConfig.freeMonthlyQuizLimit} Free quiz starts used this month. Your learning progress stays saved if you change plans.`}</p></div><button type="button" class="${membership.isExpired ? 'primary-button premium-button' : 'secondary-button'}" data-page="premium">${membership.isActive ? 'Manage plan' : membership.isExpired ? 'Choose a plan again' : 'Compare plans'} ${icons.arrow}</button></section>
     <div class="profile-stats"><div class="profile-stat"><strong>${state.stats.quizzes}</strong><span>Quizzes completed</span></div><div class="profile-stat"><strong>${state.stats.points}</strong><span>Learning points</span></div><div class="profile-stat"><strong>${earned.length}</strong><span>Badges earned</span></div></div>
     ${connectedAccount ? `<section class="form-card account-sync-card" aria-label="Account synchronization"><h3>Account sync</h3><p>${escapeHTML(syncStatus)}</p>${cloudSyncReady ? '' : '<button type="button" class="secondary-button" data-retry-account-sync>Retry sync</button>'}<button type="button" class="danger-button" data-delete-my-data>Delete my Atlas Learn data</button></section>` : ''}
-    <section class="form-card" id="profile-edit"><h3>Profile details</h3><p>${connectedAccount ? 'Your changes sync to your Supabase account.' : 'Guest profile details are saved on this device only.'}</p><form id="profile-form"><div class="form-grid"><div class="field"><label for="profile-name">Display name</label><input id="profile-name" name="name" value="${name}" maxlength="40" required autocomplete="nickname"></div><div class="field"><label for="profile-email">Email (optional)</label><input id="profile-email" name="email" type="email" value="${email}" maxlength="120" autocomplete="email"></div></div><div class="form-actions"><button type="submit" class="primary-button">Save changes</button><span class="form-footnote">No password or authentication credentials are stored in Atlas Learn.</span></div></form></section>
+    <section class="form-card" id="profile-edit"><h3>Profile details</h3><p>${connectedAccount ? 'Your changes sync to your Supabase account.' : 'Guest profile details are saved on this device only.'}</p><form id="profile-form" data-profile-form><div class="form-grid"><div class="field"><label for="profile-name">Display name</label><input id="profile-name" name="name" value="${name}" maxlength="40" required autocomplete="nickname"></div><div class="field"><label for="profile-email">Email (optional)</label><input id="profile-email" name="email" type="email" value="${email}" maxlength="120" autocomplete="email"></div></div><div class="form-actions"><button type="submit" class="primary-button">Save changes</button><span class="form-footnote">No password or authentication credentials are stored in Atlas Learn.</span></div></form></section>
     <section class="form-card" style="margin-top:15px"><div class="section-heading"><div><h3>Recent quiz activity</h3><p>Your recent sessions and earned experience.</p></div><button class="text-button" type="button" data-page="rewards">View rewards</button></div>${historyMarkup(8)}</section>
     <section class="form-card saved-attempts-card"><div class="section-heading"><div><h3>Completed custom quizzes</h3><p>Review saved answers, scores and explanations.</p></div><button class="text-button" type="button" data-page="quiz-builder">Create quiz</button></div>${quizAttemptsMarkup()}</section>
     <div class="danger-zone"><div><strong>${connectedAccount ? 'Sign out of Atlas Learn' : 'Continue as a guest learner'}</strong><span>${connectedAccount ? 'Your confirmed progress remains with your account.' : 'Guest progress stays on this device until you sign in and confirm a sync.'}</span></div><button type="button" class="danger-button" data-sign-out>${connectedAccount ? 'Sign out' : 'Continue as guest'}</button></div>`;
@@ -3748,7 +3758,7 @@ function analyticsPage() {
       <article class="section-card"><div class="section-heading"><div><h2>Topic accuracy</h2><p>Correct answers from saved topic-level practice</p></div></div>
         ${topicRows.length ? `<div class="analytics-topic-list">${topicRows.slice(0, 10).map(item => `<div class="analytics-topic-row"><div><strong>${escapeHTML(item.topic)}</strong><span>${escapeHTML(item.subject)} · ${item.total} answered</span></div><strong>${item.score}%</strong></div>`).join('')}</div>` : '<div class="analytics-empty compact"><strong>No topic-level results yet</strong><span>Topic accuracy is recorded when you complete a Quiz Studio practice session.</span><button type="button" class="secondary-button" data-page="quiz-builder">Build a topic quiz</button></div>'}
       </article>
-    </section>` : `<section class="analytics-premium-lock"><span class="analytics-lock-icon" aria-hidden="true">♛</span><div><div class="eyebrow">PREMIUM REPORTING</div><h2>See which subjects and topics need your attention.</h2><p>Your Free dashboard still includes quiz scores, activity history and learning progress. Premium adds filtered subject and topic reports.</p></div><button type="button" class="primary-button gold-button" data-membership-feature="advancedAnalytics">Explore Premium analytics ${icons.arrow}</button></section>`}
+    </section>` : `<section class="analytics-premium-lock"><span class="analytics-lock-icon" aria-hidden="true">♛</span><div><div class="eyebrow">PREMIUM REPORTING</div><h2>See which subjects and topics need your attention.</h2><p>Your Free dashboard still includes quiz scores, activity history and learning progress. Premium adds filtered subject and topic reports.</p></div><button type="button" class="primary-button premium-button" data-membership-feature="advancedAnalytics">Explore Premium analytics ${icons.arrow}</button></section>`}
     <p class="analytics-data-note">Reports reflect quiz results stored in this browser. Curriculum topics appear after topic-based Quiz Studio sessions; no learning activity or score is inferred.</p>`;
 }
 function membershipStatusLabel() {
@@ -3775,11 +3785,19 @@ function settingsPage() {
       : 'Available; it applies automatically when needed.';
   return `${pageHeading('MAKE IT FEEL LIKE YOURS', 'Settings', cloudSyncReady ? 'Personalize your learning space. Changes sync to your account.' : 'Personalize your learning space. Guest changes save on this device.')}
     <div class="settings-layout">
+      <form class="settings-card" id="settings-profile-form" data-profile-form data-settings-form>
+        <div class="settings-card-head"><span class="settings-card-icon">${icons.profile}</span><div><h3>Profile</h3><p>${signedIn ? 'Your display name and email are attached to your Atlas Learn account.' : 'Personalize this guest profile on your device.'}</p></div></div>
+        <div class="form-grid">
+          <div class="field"><label for="settings-profile-name">Display name</label><input id="settings-profile-name" name="name" value="${escapeHTML(state.profile.name)}" maxlength="40" autocomplete="nickname" required></div>
+          <div class="field"><label for="settings-profile-email">Email</label><input id="settings-profile-email" name="email" type="email" value="${escapeHTML(state.profile.email || '')}" maxlength="120" autocomplete="email"></div>
+        </div>
+        <div class="settings-form-actions settings-save-bar"><span class="unsaved-message" role="status" hidden data-unsaved-message>Unsaved changes</span><button type="submit" class="primary-button">Save changes</button></div>
+      </form>
       ${educationPreferenceForm()}
       <section class="settings-card"><div class="settings-card-head"><span class="settings-card-icon">${icons.explore}</span><div><h3>Appearance</h3><p>Choose a comfortable look for every session.</p></div></div>
-        <div class="setting-row"><div><strong>Color theme</strong><p>Follow your device, or choose a theme for Atlas Learn.</p></div><select id="setting-theme" aria-label="Color theme"><option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>Use device setting</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Light</option><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Dark</option></select></div>
+        <div class="setting-row"><div><label for="setting-theme"><strong>Color theme</strong></label><p>Follow your device, or choose a theme for Atlas Learn.</p></div><select id="setting-theme" aria-label="Color theme"><option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>Use device setting</option><option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Light</option><option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Dark</option></select></div>
         <div class="setting-row"><div><strong>Typeface</strong><p>System UI keeps the same familiar, fast-loading font across the app.</p></div><span class="setting-value">System UI</span></div>
-        <div class="setting-row"><div><strong>Interface text size</strong><p>Fine-tune text size to your preference.</p></div><div class="font-size-control"><input type="range" id="setting-font-size" min="14" max="18" value="${state.settings.fontSize}" aria-label="Interface text size"><span class="font-size-value" id="font-size-value">${state.settings.fontSize}px</span></div></div>
+        <div class="setting-row"><div><label for="setting-font-size"><strong>Interface text size</strong></label><p>Fine-tune text size to your preference.</p></div><div class="font-size-control"><input type="range" id="setting-font-size" min="14" max="18" value="${state.settings.fontSize}" aria-label="Interface text size"><span class="font-size-value" id="font-size-value">${state.settings.fontSize}px</span></div></div>
       </section>
       <section class="settings-card"><div class="settings-card-head"><span class="settings-card-icon">${icons.settings}</span><div><h3>Learning preferences</h3><p>Adjust helpful cues and motion in the interface.</p></div></div>
         <div class="setting-row"><div><strong>Learning reminders</strong><p>Preference only; no notifications are sent yet.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.notifications}" aria-label="Learning reminders" data-setting-toggle="notifications"></button></div>
@@ -3788,7 +3806,7 @@ function settingsPage() {
          <div class="setting-row"><div><strong>Mute quiz feedback</strong><p>Silence both answer tones and spoken feedback.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.feedbackMuted}" aria-label="Mute quiz feedback" data-setting-toggle="feedbackMuted"></button></div>
         <div class="setting-row"><div><strong>Reduce animations</strong><p>Limit transitions and animation, including the welcome intro.</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings.reducedMotion}" aria-label="Reduce animations" data-setting-toggle="reducedMotion"></button></div>
       </section>
-      <form class="settings-card engagement-settings-card" id="engagement-settings-form">
+      <form class="settings-card engagement-settings-card" id="engagement-settings-form" data-settings-form>
         <div class="settings-card-head"><span class="settings-card-icon">${icons.target}</span><div><h3>Engagement and reminders</h3><p>Keep only the learning helpers you find useful. Push and email delivery are not active yet.</p></div></div>
         <div class="setting-row"><div><label for="setting-daily-goal"><strong>Daily question goal</strong></label><p>Choose a target between 5 and 50 questions.</p></div><input id="setting-daily-goal" name="dailyGoal" type="number" min="5" max="50" step="1" value="${AtlasGoals.normalizeGoal(state.settings.dailyGoal)}"></div>
         <div class="setting-row"><div><strong>Streak freeze</strong><p>One free freeze is available each week and is applied automatically.</p></div><span class="setting-value" aria-live="polite">${freezeStatus}</span></div>
@@ -3811,9 +3829,9 @@ function settingsPage() {
             ['automationBadges', 'Badge unlock messages', 'Show a friendly message when you earn a badge.']
           ].map(([key, label, description]) => `<div class="setting-row"><div><strong>${label}</strong><p>${description || 'Show this learning helper on the Home dashboard.'}</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings[key] !== false}" aria-label="${label}" data-setting-toggle="${key}"></button></div>`).join('')}
         </div>
-        <div class="settings-form-actions"><button type="submit" class="primary-button">Save learning settings</button></div>
+        <div class="settings-form-actions settings-save-bar"><span class="unsaved-message" role="status" hidden data-unsaved-message>Unsaved changes</span><button type="submit" class="primary-button">Save changes</button></div>
       </form>
-      <form class="settings-card exam-settings-card" id="exam-plan-form">
+      <form class="settings-card exam-settings-card" id="exam-plan-form" data-settings-form>
         <div class="settings-card-head"><span class="settings-card-icon">${icons.clock}</span><div><h3>Exam planner</h3><p>Set an exam date and subject for a practical daily pace.</p></div></div>
         <div class="form-grid">
           <div class="field"><label for="exam-subject">Subject</label><input id="exam-subject" name="subject" maxlength="120" value="${escapeHTML(state.examPlan?.subject || '')}" placeholder="For example, Biology"></div>
@@ -3821,7 +3839,7 @@ function settingsPage() {
           <div class="field"><label for="exam-target">Questions to prepare</label><input id="exam-target" name="targetQuestions" type="number" min="5" max="2000" step="5" value="${Math.max(5, Number(state.examPlan?.targetQuestions) || 100)}"></div>
           <div class="field"><label for="exam-daily-target">Daily question target</label><input id="exam-daily-target" name="dailyTarget" type="number" min="5" max="50" value="${AtlasGoals.normalizeGoal(state.examPlan?.dailyTarget || state.settings.dailyGoal)}"></div>
         </div>
-        <div class="settings-form-actions"><button type="submit" class="primary-button">${state.examPlan ? 'Update exam plan' : 'Save exam plan'}</button>${state.examPlan ? '<button type="button" class="text-button" data-clear-exam-plan>Remove exam plan</button>' : ''}</div>
+        <div class="settings-form-actions settings-save-bar"><span class="unsaved-message" role="status" hidden data-unsaved-message>Unsaved changes</span><button type="submit" class="primary-button">Save changes</button>${state.examPlan ? '<button type="button" class="text-button" data-clear-exam-plan>Remove exam plan</button>' : ''}</div>
       </form>
       <section class="settings-card account-tools-card">
         <div class="settings-card-head"><span class="settings-card-icon">${icons.profile}</span><div><h3>Account and data</h3><p>Export a copy or manage saved learning data.</p></div></div>
@@ -3850,6 +3868,9 @@ function authPage() {
 
 const pageLabels = { home: 'Home', learn: 'Learn by level', 'explore-subjects': 'Explore Subjects', explore: 'Quizzes', search: 'Search', topic: 'Study topic', 'ai-chat': 'AI Tutor', analytics: 'My Progress', rewards: 'Achievements', certificates: 'Certificates', premium: 'Premium', settings: 'Settings', help: 'Help & Support', categories: 'Categories', 'quiz-builder': 'Quiz studio', plus: 'Atlas Plus', leaderboard: 'Leaderboard', profile: 'My profile', auth: 'Demo profile', quiz: 'Quiz session', verify: 'Certificate verification' };
 function navigate(page) {
+  if (activePage === 'settings' && page !== 'settings' &&
+      document.querySelector('[data-settings-form].is-dirty') &&
+      !window.confirm('You have unsaved changes. Leave settings without saving?')) return;
   if (timerId && page !== 'quiz') window.clearInterval(timerId);
   if (page !== 'quiz' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
@@ -3966,7 +3987,7 @@ function applyPreferences() {
   document.documentElement.style.scrollBehavior = reduceMotion ? 'auto' : 'smooth';
   document.documentElement.classList.toggle('reduce-motion', reduceMotion);
   const themeColor = document.querySelector('meta[name="theme-color"]');
-  if (themeColor) themeColor.content = darkTheme ? '#020617' : '#f4f7fb';
+  if (themeColor) themeColor.content = darkTheme ? '#0B0B0D' : '#F4F4F5';
 }
 function render() {
   applyPreferences();
@@ -4141,15 +4162,15 @@ function plusDashboardPage() {
       <section class="plus-locked-panel"><div class="plus-lock-emblem">♛</div><div class="eyebrow">${membership.isExpired ? 'YOUR LAST DEMO PLAN EXPIRED' : 'MEMBER PREVIEW'}</div><h2>Make room for deeper learning.</h2><p>Atlas Plus unlocks advanced quizzes, member challenges, detailed Plus statistics, and exclusive achievement badges.</p>
         <div class="plus-preview-grid">${premiumQuizzes.map(quiz => `<article class="plus-preview-card"><span class="plus-preview-icon">${quizMark(quiz.category)}</span><strong>${escapeHTML(quiz.title)}</strong><span>${escapeHTML(quiz.difficulty)} · ${quiz.questions.length} questions</span><span class="plus-preview-lock">${icons.lock} Member access</span></article>`).join('')}</div>
         <div class="plus-challenge-preview">${challenges.map(challenge => `<div><span class="plus-challenge-icon">✦</span><div><strong>${escapeHTML(challenge.title)}</strong><span>${escapeHTML(challenge.description)}</span></div><b>+${challenge.xp} XP</b></div>`).join('')}</div>
-        <button type="button" class="primary-button gold-button" data-page="premium">${membership.isExpired ? 'Choose a new Atlas Plus plan' : 'Explore Atlas Plus plans'} ${icons.arrow}</button>
+        <button type="button" class="primary-button premium-button" data-page="premium">${membership.isExpired ? 'Choose a new Atlas Plus plan' : 'Explore Atlas Plus plans'} ${icons.arrow}</button>
         <div class="demo-payment-note"><strong>Demo only.</strong> Activating a plan locally does not make a payment or provide a secure subscription.</div>
       </section>`;
   }
   return `${pageHeading('EXCLUSIVE TO ATLAS PLUS', 'Your Plus learning space', 'Advanced sessions, member-only challenges, and progress earned through your own quiz results.', '<button type="button" class="secondary-button" data-page="premium">Manage membership</button>')}
     <section class="plus-member-banner"><span class="plus-lock-emblem" aria-hidden="true">♛</span><div><span class="plus-member-chip">ATLAS PLUS MEMBER · DEMO</span><h2>Welcome to your next level.</h2><p>${escapeHTML(membershipStatusLabel())} · Active through ${formatMembershipDate(membership.expiresAt)}</p></div></section>
     <section class="plus-stats-grid" aria-label="Atlas Plus performance statistics">
-      ${statCard('trophy', 'violet', 'Plus quizzes completed', plusHistory.length, 'Based on completed member sessions')}
-      ${statCard('bolt', 'blue', 'Plus XP earned', plusXp, 'Experience from Atlas Plus quizzes')}
+      ${statCard('trophy', 'brand', 'Plus quizzes completed', plusHistory.length, 'Based on completed member sessions')}
+      ${statCard('bolt', 'brand', 'Plus XP earned', plusXp, 'Experience from Atlas Plus quizzes')}
       ${statCard('check', 'mint', 'Perfect Plus scores', perfectScores, 'Actual perfect quiz results')}
       ${statCard('rewards', 'coral', 'Plus badges earned', earnedPlusBadges.length, 'Unlocked through quiz performance')}
     </section>
@@ -4218,7 +4239,7 @@ function premiumPage() {
         : `<button type="button" class="plan-select-button ${selectedPlan === plan ? 'selected' : ''}" data-select-plan="${plan}" aria-pressed="${selectedPlan === plan}" ${currentPlan === plan ? 'disabled' : ''}>${currentPlan === plan ? 'Current demo plan' : selectedPlan === plan ? 'Selected' : `Choose ${plan}`}</button>`}
     </article>`;
   return `${pageHeading('A LITTLE EXTRA ROOM TO GROW', 'Choose your learning level', 'Keep learning for free, or compare the practical tools included with Atlas Plus.')}
-    <section class="premium-hero premium-hero-upgraded"><div class="premium-hero-copy"><div class="premium-brand-lockup"><span class="premium-crown" aria-hidden="true">♛</span><span>ATLAS <strong>PLUS</strong></span></div><h2>More room to grow.</h2><p>Build longer practice sessions, explore every available question format, and see more of your learning progress.</p><button type="button" class="primary-button gold-button" data-premium-cta>${currentPlan ? 'Manage demo membership' : 'Preview Premium · DEMO MODE'} ${icons.arrow}</button></div><div class="graduation-photo-frame"><img src="https://images.pexels.com/photos/7713351/pexels-photo-7713351.jpeg?auto=compress&amp;fit=crop&amp;w=900&amp;q=85" alt="Graduates raising their hands to toss mortarboards; an inset shows a hand holding a diploma beside a graduation cap." loading="lazy"><span class="photo-gold-seal" aria-hidden="true">♛</span><span class="photo-caption">CELEBRATE EVERY MILESTONE</span></div></section>
+    <section class="premium-hero premium-hero-upgraded"><div class="premium-hero-copy"><div class="premium-brand-lockup"><span class="premium-crown" aria-hidden="true">♛</span><span>ATLAS <strong>PLUS</strong></span></div><h2>More room to grow.</h2><p>Build longer practice sessions, explore every available question format, and see more of your learning progress.</p><button type="button" class="primary-button premium-button" data-premium-cta>${currentPlan ? 'Manage demo membership' : 'Preview Premium · DEMO MODE'} ${icons.arrow}</button></div><div class="graduation-photo-frame"><img src="https://images.pexels.com/photos/7713351/pexels-photo-7713351.jpeg?auto=compress&amp;fit=crop&amp;w=900&amp;q=85" alt="Graduates raising their hands to toss mortarboards; an inset shows a hand holding a diploma beside a graduation cap." loading="lazy"><span class="photo-cherry-seal" aria-hidden="true">♛</span><span class="photo-caption">CELEBRATE EVERY MILESTONE</span></div></section>
     ${membershipReturnPage ? `<div class="membership-return-note"><span>You came here from <strong>${escapeHTML(pageLabels[membershipReturnPage] || 'your learning activity')}</strong>.</span><button type="button" class="text-button" data-return-activity>Return to your activity ${icons.arrow}</button></div>` : ''}
     <div class="membership-status premium-status ${membership.isExpired ? 'expired' : ''}"><span class="status-crown" aria-hidden="true">${membership.isExpired ? '!' : '♛'}</span><strong>Membership status: ${membershipLabel}</strong><span>${currentPlan ? `Started ${formatMembershipDate(membership.startedAt)} · Access expires ${formatMembershipDate(membership.expiresAt)} · DEMO MODE, no payment was made.` : membership.isExpired ? `Previous demo plan expired ${formatMembershipDate(membership.expiresAt)}. Free access remains available.` : `Free plan · ${freeQuizAttemptsUsed()} of ${membershipConfig.freeMonthlyQuizLimit} quiz starts used this month.`}</span></div>
     <div class="comparison-title">Free and Premium at a glance</div>
@@ -4233,8 +4254,8 @@ function premiumPage() {
       ${planCard('yearly', 'Premium Yearly', formatMembershipPrice(membershipConfig.prices.yearly), ' / year', true)}
     </section>
     <div class="demo-payment-note"><strong>Demonstration checkout only.</strong> Activating a demo membership does not charge you or process a payment. No card details are requested or stored.</div>
-    ${demoCheckoutOpen && selectedPlan !== currentPlan ? `<section class="demo-checkout" aria-label="Demo membership confirmation"><span class="checkout-crown" aria-hidden="true">♛</span><div><h3>Preview ${selectedPlan === 'yearly' ? 'Premium Yearly' : 'Premium Monthly'}?</h3><p>This enables a local demo membership indicator only. <strong>No payment will be made.</strong></p></div><div class="checkout-actions"><button type="button" class="secondary-button" data-cancel-demo>Not now</button><button type="button" class="primary-button gold-button" data-confirm-demo>Confirm demo membership</button></div></section>` : ''}
-    ${membership.plan ? `<section class="membership-management ${membership.isExpired ? 'expired' : ''}"><div><span class="eyebrow">${membership.isExpired ? 'EXPIRED DEMO PLAN' : 'MEMBERSHIP MANAGEMENT'}</span><h2>Atlas Plus ${membership.plan === 'yearly' ? 'Yearly' : 'Monthly'} · ${membership.isExpired ? 'Expired' : 'Demo'}</h2><p>Started ${formatMembershipDate(membership.startedAt)} · Expires ${formatMembershipDate(membership.expiresAt)}${membership.isActive ? ' · Access ends on the expiry date unless renewed.' : ''}</p></div><div class="membership-management-actions">${membership.isActive ? '<button type="button" class="secondary-button" data-free-plan>Return to Free</button><button type="button" class="text-button" data-expire-demo>Test expired state</button>' : '<button type="button" class="primary-button gold-button" data-select-plan="' + membership.plan + '" aria-pressed="false">Renew demo plan ' + icons.arrow + '</button>'}</div></section>` : ''}
+    ${demoCheckoutOpen && selectedPlan !== currentPlan ? `<section class="demo-checkout" aria-label="Demo membership confirmation"><span class="checkout-crown" aria-hidden="true">♛</span><div><h3>Preview ${selectedPlan === 'yearly' ? 'Premium Yearly' : 'Premium Monthly'}?</h3><p>This enables a local demo membership indicator only. <strong>No payment will be made.</strong></p></div><div class="checkout-actions"><button type="button" class="secondary-button" data-cancel-demo>Not now</button><button type="button" class="primary-button premium-button" data-confirm-demo>Confirm demo membership</button></div></section>` : ''}
+    ${membership.plan ? `<section class="membership-management ${membership.isExpired ? 'expired' : ''}"><div><span class="eyebrow">${membership.isExpired ? 'EXPIRED DEMO PLAN' : 'MEMBERSHIP MANAGEMENT'}</span><h2>Atlas Plus ${membership.plan === 'yearly' ? 'Yearly' : 'Monthly'} · ${membership.isExpired ? 'Expired' : 'Demo'}</h2><p>Started ${formatMembershipDate(membership.startedAt)} · Expires ${formatMembershipDate(membership.expiresAt)}${membership.isActive ? ' · Access ends on the expiry date unless renewed.' : ''}</p></div><div class="membership-management-actions">${membership.isActive ? '<button type="button" class="secondary-button" data-free-plan>Return to Free</button><button type="button" class="text-button" data-expire-demo>Test expired state</button>' : '<button type="button" class="primary-button premium-button" data-select-plan="' + membership.plan + '" aria-pressed="false">Renew demo plan ' + icons.arrow + '</button>'}</div></section>` : ''}
     <section class="certificate-panel"><div class="certificate-art" aria-hidden="true"><span>🎓</span><small>AWARDED</small></div><div class="certificate-copy"><div class="eyebrow">EARNED, NEVER BOUGHT</div><h2>Your learning deserves to be celebrated.</h2><p>Earn the <strong>Perfect Score</strong> achievement in a real quiz to unlock certificate eligibility. Membership can provide access to the printable design, but never grants the achievement.</p>
       ${!perfectQuiz
         ? `<div class="certificate-locked">Complete a quiz with a perfect score to earn certificate eligibility.</div><button type="button" class="secondary-button certificate-download" disabled>Certificate locked until earned ${icons.lock}</button>`
@@ -4266,7 +4287,7 @@ function exploreSubjectsPage() {
     return `${discipline.name} ${discipline.description} ${(discipline.subjects || []).map(subject => `${subject.name} ${subject.description}`).join(' ')}`.toLocaleLowerCase().includes(query);
   });
   return `${pageHeading('DISCOVER EVERY SUBJECT', 'Explore subjects', 'Browse the global catalogue across every education level, from PP1 to postgraduate and independent study.', '<div class="heading-actions"><button type="button" class="secondary-button" data-page="search">Universal search</button></div>')}
-    <label class="search-box">${icons.search}<input id="subject-search" type="search" value="${escapeHTML(subjectSearchQuery)}" placeholder="Search subjects and disciplines..." aria-label="Search subjects"></label>
+    <label class="search-box" data-label="Search subjects">${icons.search}<input id="subject-search" type="search" value="${escapeHTML(subjectSearchQuery)}" placeholder="Search subjects and disciplines..." aria-label="Search subjects"></label>
     <div class="filter-bar"><button class="filter-chip ${subjectCatalogueLevel === 'all' ? 'active' : ''}" data-level-filter="all">All levels</button>${SubjectCatalogue.defaultLevelOrder.map(levelId => `<button class="filter-chip ${subjectCatalogueLevel === levelId ? 'active' : ''}" data-level-filter="${escapeHTML(levelId)}">${SubjectCatalogue.levelIcon[levelId] || '✦'} ${SubjectCatalogue.levelLabels[levelId] || levelId}</button>`).join('')}</div>
     <div class="discipline-grid">${filtered.map(discipline => {
       const subjects = discipline.subjects || [];
@@ -4294,7 +4315,7 @@ function subjectLibraryPage() {
   const bookmarked = SubjectCatalogue.isBookmarked(subject.id, 'subject');
   return `${pageHeading('SUBJECT LIBRARY', subject.name, `${SubjectCatalogue.levelLabels[subject.level] || subject.level} · ${subject.description}`, '<button type="button" class="secondary-button" data-back-to-subjects>← All subjects</button>')}
     <section class="library-subject-hero"><span class="library-subject-icon">${subject.icon || '✦'}</span><div><span class="eyebrow">STUDY MATERIALS</span><h2>${escapeHTML(subject.name)}</h2><p>Open a topic to read original Atlas Learn notes, review examples, consult references and practise what you learned.</p></div><button type="button" class="secondary-button" data-toggle-bookmark-subject>${bookmarked ? 'Unsave subject' : 'Save subject'} ${icons.book}</button></section>
-    <div class="library-subject-layout"><main><label class="search-box library-search">${icons.search}<input id="subject-library-search" type="search" value="${escapeHTML(subjectLibraryQuery)}" placeholder="Search topics and lessons..." aria-label="Search topics and lessons"></label>
+    <div class="library-subject-layout"><main><label class="search-box library-search" data-label="Search topics and lessons">${icons.search}<input id="subject-library-search" type="search" value="${escapeHTML(subjectLibraryQuery)}" placeholder="Search topics and lessons..." aria-label="Search topics and lessons"></label>
       ${groups.length ? groups.map(specialization => `<section class="library-group"><div class="library-group-heading"><div><span class="eyebrow">LEARNING AREA</span><h2>${escapeHTML(specialization.name)}</h2><p>${escapeHTML(specialization.description)}</p></div></div>${specialization.courses.map(course => `<article class="library-course"><div><h3>${escapeHTML(course.name)}</h3><p>${escapeHTML(course.description)}</p></div><div class="library-topic-grid">${course.topics.map(topic => `<button type="button" class="library-topic-card" data-open-topic="${escapeHTML(topic.id)}" data-subject-id="${escapeHTML(subject.id)}"><span class="library-topic-mark">✦</span><span><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description)}</small><em>${topic.lessons?.length || 0} study note${topic.lessons?.length === 1 ? '' : 's'}${topic.practiceQuestions?.length ? ` · ${topic.practiceQuestions.length} practice question${topic.practiceQuestions.length === 1 ? '' : 's'}` : ' · Quiz questions coming soon'}</em></span><span aria-hidden="true">→</span></button>`).join('')}</div></article>`).join('')}</section>`).join('') : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No matching topics</h3><p>Try a different search term.</p></div>'}
     </main><aside class="library-reference-rail"><div class="section-heading"><div><h2>References</h2><p>Verified source links for further study.</p></div></div>${references.map(reference => `<article class="library-reference-card"><span class="eyebrow">${escapeHTML(reference.publisher || 'SOURCE')}</span><strong>${escapeHTML(reference.title)}</strong><span>${escapeHTML(reference.author)}</span><small>${reference.year || 'Publication year not listed'}${reference.edition ? ` · ${escapeHTML(reference.edition)}` : ''}</small><a href="${escapeHTML(reference.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a></article>`).join('')}</aside></div>`;
 }
@@ -4306,7 +4327,7 @@ function searchPage() {
   const history = SubjectCatalogue.getSearchHistory();
   const recent = SubjectCatalogue.getRecentSearches();
   return `${pageHeading('UNIVERSAL SEARCH', 'Search everything', 'Find any subject, topic, concept or learning material across the entire catalogue.', '')}
-    <div class="search-hero"><label class="search-box search-hero-box">${icons.search}<input id="universal-search" type="search" value="${escapeHTML(universalSearchQuery)}" placeholder="Search for any subject, topic or concept..." aria-label="Universal search"></label>${query ? `<button class="secondary-button" data-clear-universal-search>Clear</button>` : ''}</div>
+    <div class="search-hero"><label class="search-box search-hero-box" data-label="Find learning content">${icons.search}<input id="universal-search" type="search" value="${escapeHTML(universalSearchQuery)}" placeholder="Search for any subject, topic or concept..." aria-label="Universal search"></label>${query ? `<button class="secondary-button" data-clear-universal-search>Clear</button>` : ''}</div>
     ${query ? `<div class="search-results">
       ${results.subjects.length ? `<section class="search-section"><h3>Subjects</h3><div class="search-subject-list">${results.subjects.map(subject => `<article class="search-result-item" data-open-subject="${escapeHTML(subject.id)}"><strong>${escapeHTML(subject.name)}</strong><span>${escapeHTML(SubjectCatalogue.levelLabels[subject.level] || subject.level)} · ${escapeHTML(subject.description)}</span></article>`).join('')}</div></section>` : ''}
       ${results.topics.length ? `<section class="search-section"><h3>Topics</h3><div class="search-topic-list">${results.topics.map(topic => `<article class="search-result-item" data-open-topic="${escapeHTML(topic.id)}" data-subject-id="${escapeHTML(topic.subjectId || '')}"><strong>${escapeHTML(topic.name)}</strong><span>${escapeHTML(topic.subjectName)} · ${escapeHTML(topic.courseName)}</span></article>`).join('')}</div></section>` : ''}
@@ -4338,7 +4359,7 @@ function topicPage() {
       <article class="study-note-page"><div class="study-note-meta"><span class="eyebrow">ORIGINAL ATLAS LEARN NOTE</span><span>${topic.verified !== false ? 'Catalogue content' : 'Draft content'}</span></div><h2>${escapeHTML(lesson.title)}</h2><div class="study-note-body"><p>${escapeHTML(lesson.content)}</p></div><section class="study-note-next"><h3>Keep studying</h3><p>Return to the topic for its objectives, key terms, references and revision questions.</p><button type="button" class="primary-button" data-back-to-topic>Back to ${escapeHTML(topic.name)} ${icons.arrow}</button></section></article>`;
   }
   return `${pageHeading('EXPLORE TOPIC', topic.name, `${escapeHTML(subject.name)} · ${escapeHTML(SubjectCatalogue.levelLabels[subject.level] || subject.level)}`, headingActions)}
-    <label class="search-box">${icons.search}<input id="topic-search" type="search" value="${escapeHTML(topicSearchQuery)}" placeholder="Search study notes..." aria-label="Search study notes"></label>
+    <label class="search-box" data-label="Search study notes">${icons.search}<input id="topic-search" type="search" value="${escapeHTML(topicSearchQuery)}" placeholder="Search study notes..." aria-label="Search study notes"></label>
     <div class="topic-description"><strong>Topic introduction.</strong> ${escapeHTML(materials.introduction)}</div>
     ${topicQuestionNotice}
     <div class="study-layout"><main>
@@ -4347,7 +4368,7 @@ function topicPage() {
       <section class="study-section"><div class="section-heading"><div><h2>Key terms</h2><p>Use these terms when revising or asking Atlas AI for help.</p></div></div><div class="definition-list">${materials.definitions.map(item => `<div><strong>${escapeHTML(item.term)}</strong><span>${escapeHTML(item.meaning)}</span></div>`).join('')}</div></section>
       ${!query && materials.revisionQuestions.length ? `<section class="study-section"><div class="section-heading"><div><h2>Revision questions</h2><p>Check what you remember before taking a related quiz.</p></div><button type="button" class="secondary-button" data-practice-topic="${escapeHTML(topic.id)}">Practise this topic ${icons.arrow}</button></div><div class="practice-list">${materials.revisionQuestions.map(q => `<article class="practice-item"><strong>${escapeHTML(q.prompt)}</strong><span>Answer: ${escapeHTML(q.answer)}</span><small>${escapeHTML(q.explanation)}</small></article>`).join('')}</div></section>` : ''}
     </main><aside class="study-reference-rail"><section class="study-section"><div class="section-heading"><div><h2>Further reading</h2><p>Open the source material to study beyond this note.</p></div></div>${materials.references.map(reference => `<article class="library-reference-card"><span class="eyebrow">${escapeHTML(reference.publisher || 'SOURCE')}</span><strong>${escapeHTML(reference.title)}</strong><span>${escapeHTML(reference.section)}</span><small>${escapeHTML(reference.rights)}</small><a href="${escapeHTML(reference.url)}" target="_blank" rel="noopener noreferrer">Open reference ↗</a></article>`).join('')}</section></aside></div>
-    <div class="topic-verified-badge">${topic.verified !== false ? '<span>✓ Original catalogue content · external references clearly attributed</span>' : '<span style="color:var(--orange)">⚠ AI-generated suggestion · Not academically verified</span>'}</div>`;
+    <div class="topic-verified-badge">${topic.verified !== false ? '<span>✓ Original catalogue content · external references clearly attributed</span>' : '<span style="color:var(--warning-text)">⚠ AI-generated suggestion · Not academically verified</span>'}</div>`;
 }
 
 function groupAIConversations(items) {
@@ -4372,7 +4393,7 @@ function aiChatPage() {
   const visibleConversations = aiCloudConversations.filter((item) => !aiHistorySearch.trim() || `${item.title} ${item.subject || ''} ${item.level || ''}`.toLowerCase().includes(aiHistorySearch.trim().toLowerCase()));
   const groupedHistory = groupAIConversations(visibleConversations);
   return `<section class="ai-chat-shell" aria-label="Atlas AI conversation">
-      <aside class="ai-history-panel ${aiHistoryMobileOpen ? 'open' : ''}" aria-label="Conversation history"><div class="ai-history-head"><strong>Conversations</strong><span><button type="button" class="text-button" data-ai-export>Export</button><button type="button" class="text-button" data-ai-new>New chat</button></span></div><label class="search-box ai-history-search">${icons.search}<input id="ai-history-search" type="search" value="${escapeHTML(aiHistorySearch)}" placeholder="Search chats" aria-label="Search conversations"></label>${aiSearchLoading ? '<p class="ai-history-status">Searching…</p>' : aiSearchResults.length ? `<section class="ai-history-group"><h3>Message matches</h3>${aiSearchResults.map(item => `<button type="button" class="ai-search-result" data-ai-open="${escapeHTML(item.conversation_id)}"><strong>${escapeHTML(item.content.slice(0, 100))}</strong><small>${new Date(item.created_at).toLocaleDateString()}</small></button>`).join('')}</section>` : ''}${aiCloudLoading ? '<p class="ai-history-status">Loading history…</p>' : groupedHistory.length ? `<div class="ai-history-list">${groupedHistory.map(([label, items]) => `<section class="ai-history-group"><h3>${label}</h3>${items.map(item => `<div class="ai-history-row"><button type="button" class="ai-history-item ${item.id === aiConversationId ? 'active' : ''}" data-ai-open="${escapeHTML(item.id)}"><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subject || 'Atlas AI')} · ${formatDate(item.updated_at)}</small></button><button type="button" class="ai-history-action" data-ai-rename="${escapeHTML(item.id)}" aria-label="Rename conversation">Rename</button><button type="button" class="ai-history-action danger-text" data-ai-delete="${escapeHTML(item.id)}" aria-label="Delete conversation">Delete</button></div>`).join('')}</section>`).join('')}</div>` : `<p class="ai-history-status">${historyEmpty}</p>`}</aside>
+      <aside class="ai-history-panel ${aiHistoryMobileOpen ? 'open' : ''}" aria-label="Conversation history"><div class="ai-history-head"><strong>Conversations</strong><span><button type="button" class="text-button" data-ai-export>Export</button><button type="button" class="text-button" data-ai-new>New chat</button></span></div><label class="search-box ai-history-search" data-label="Search conversations">${icons.search}<input id="ai-history-search" type="search" value="${escapeHTML(aiHistorySearch)}" placeholder="Search chats" aria-label="Search conversations"></label>${aiSearchLoading ? '<p class="ai-history-status">Searching…</p>' : aiSearchResults.length ? `<section class="ai-history-group"><h3>Message matches</h3>${aiSearchResults.map(item => `<button type="button" class="ai-search-result" data-ai-open="${escapeHTML(item.conversation_id)}"><strong>${escapeHTML(item.content.slice(0, 100))}</strong><small>${new Date(item.created_at).toLocaleDateString()}</small></button>`).join('')}</section>` : ''}${aiCloudLoading ? '<p class="ai-history-status">Loading history…</p>' : groupedHistory.length ? `<div class="ai-history-list">${groupedHistory.map(([label, items]) => `<section class="ai-history-group"><h3>${label}</h3>${items.map(item => `<div class="ai-history-row"><button type="button" class="ai-history-item ${item.id === aiConversationId ? 'active' : ''}" data-ai-open="${escapeHTML(item.id)}"><strong>${escapeHTML(item.title)}</strong><small>${escapeHTML(item.subject || 'Atlas AI')} · ${formatDate(item.updated_at)}</small></button><button type="button" class="ai-history-action" data-ai-rename="${escapeHTML(item.id)}" aria-label="Rename conversation">Rename</button><button type="button" class="ai-history-action danger-text" data-ai-delete="${escapeHTML(item.id)}" aria-label="Delete conversation">Delete</button></div>`).join('')}</section>`).join('')}</div>` : `<p class="ai-history-status">${historyEmpty}</p>`}</aside>
       <header class="ai-chat-header">
         <div class="ai-chat-identity"><button type="button" class="secondary-button ai-mobile-history" data-ai-history-toggle aria-expanded="${aiHistoryMobileOpen}">Chats</button>
           <span class="ai-chat-avatar" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 14.1 9.9 21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1L12 3Z"/><path d="m19 3 .7 2.3L22 6l-2.3.7L19 9l-.7-2.3L16 6l2.3-.7L19 3Z"/></svg></span>
@@ -4389,7 +4410,7 @@ function aiChatPage() {
         </div></div>`}
       </div>
       <div class="ai-chat-input-area">
-         <label class="search-box ai-search-box">${icons.chat}<textarea id="ai-chat-input" rows="1" placeholder="Ask Atlas AI anything..." aria-label="Ask Atlas AI">${escapeHTML(aiInputValue)}</textarea></label>
+         <label class="search-box ai-search-box" data-label="Ask Atlas AI"><span class="sr-only">Ask Atlas AI</span>${icons.chat}<textarea id="ai-chat-input" rows="1" placeholder="Ask Atlas AI anything..." aria-label="Ask Atlas AI">${escapeHTML(aiInputValue)}</textarea></label>
         <button type="button" class="primary-button" data-ai-send ${aiPending ? 'disabled' : ''}>Send ${icons.arrow}</button>
          ${aiPending ? '<button type="button" class="secondary-button" data-ai-stop>Stop</button>' : ''}
       </div>
@@ -4432,7 +4453,187 @@ async function openAIConversation(id) {
   aiLastError = null; aiInputValue = ''; render();
 }
 
+function bindSearchableComboboxes() {
+  document.querySelectorAll('[data-combobox]').forEach(wrapper => {
+    const input = wrapper.querySelector('[data-combobox-input]');
+    const hidden = wrapper.querySelector('[data-combobox-value]');
+    const list = wrapper.querySelector('[role="listbox"]');
+    const empty = wrapper.querySelector('.combobox-empty');
+    const options = JSON.parse(wrapper.dataset.comboboxOptions || '[]');
+    if (!input || !hidden || !list || !window.AtlasFormUtils) return;
+    let activeIndex = -1;
+
+    const visibleOptions = () => [...list.querySelectorAll('[data-combobox-option]')];
+    const close = () => {
+      list.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+      activeIndex = -1;
+    };
+    const renderOptions = query => {
+      const matches = AtlasFormUtils.filterComboboxOptions(options, query);
+      list.innerHTML = matches.map(option => {
+        const index = options.findIndex(item => item.id === option.id);
+        const selected = String(hidden.value) === String(option.id);
+        return `<div id="${list.id}-${index}" role="option" aria-selected="${selected}" data-combobox-option data-value="${escapeHTML(option.id)}">${escapeHTML(option.name)}</div>`;
+      }).join('');
+      if (empty) empty.hidden = matches.length > 0;
+      activeIndex = -1;
+    };
+    const setActive = index => {
+      const items = visibleOptions();
+      if (!items.length) return;
+      activeIndex = (index + items.length) % items.length;
+      items.forEach((item, itemIndex) => item.classList.toggle('is-active', itemIndex === activeIndex));
+      input.setAttribute('aria-activedescendant', items[activeIndex].id);
+      items[activeIndex].scrollIntoView?.({ block: 'nearest' });
+    };
+    const choose = item => {
+      if (!item) return;
+      hidden.value = item.dataset.value;
+      input.value = item.textContent;
+      input.setCustomValidity('');
+      input.removeAttribute('aria-invalid');
+      close();
+      hidden.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const open = () => {
+      renderOptions(input.value);
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    };
+
+    if (input.required && !hidden.value) input.setCustomValidity('Choose an option from the list.');
+    input.addEventListener('focus', open);
+    input.addEventListener('input', () => {
+      hidden.value = '';
+      input.setCustomValidity(input.value ? 'Choose an option from the list.' : '');
+      input.setAttribute('aria-invalid', 'true');
+      renderOptions(input.value);
+      list.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    });
+    input.addEventListener('keydown', event => {
+      const items = visibleOptions();
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (list.hidden) open();
+        const nextItems = visibleOptions();
+        if (nextItems.length) setActive(activeIndex + (event.key === 'ArrowDown' ? 1 : -1));
+        event.preventDefault();
+      } else if (event.key === 'Enter' && !list.hidden) {
+        const active = visibleOptions()[activeIndex];
+        if (active) choose(active);
+        else if (items.length === 1) choose(items[0]);
+        event.preventDefault();
+      } else if (event.key === 'Escape' && !list.hidden) {
+        input.value = options.find(option => String(option.id) === String(hidden.value))?.name || '';
+        input.setCustomValidity('');
+        input.removeAttribute('aria-invalid');
+        close();
+        event.preventDefault();
+      }
+    });
+    list.addEventListener('mousedown', event => {
+      if (event.target.closest('[data-combobox-option]')) event.preventDefault();
+    });
+    list.addEventListener('click', event => choose(event.target.closest('[data-combobox-option]')));
+    input.addEventListener('blur', () => {
+      window.setTimeout(() => {
+        if (wrapper.contains(document.activeElement)) return;
+        if (input.value && !hidden.value) input.setAttribute('aria-invalid', 'true');
+        close();
+      }, 100);
+    });
+  });
+}
+
+function bindInlineValidation() {
+  if (window.inlineValidationBound) return;
+  const isValidatable = control => control instanceof HTMLInputElement ||
+    control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement;
+  const labelFor = control => control.labels?.[0]?.textContent.trim().replace(/\s+/g, ' ').toLocaleLowerCase() || 'this field';
+  const errorMessage = control => {
+    if (control.validity.valueMissing) return control instanceof HTMLSelectElement ? `Choose ${labelFor(control)}.` : `Enter ${labelFor(control)}.`;
+    if (control.validity.typeMismatch && control.type === 'email') return 'Enter a valid email address.';
+    if (control.validity.rangeUnderflow || control.validity.rangeOverflow) return `Choose a value within the allowed range for ${labelFor(control)}.`;
+    return control.validationMessage || `Check ${labelFor(control)}.`;
+  };
+  const showError = control => {
+    if (!isValidatable(control) || control.type === 'hidden' || control.type === 'checkbox' || control.type === 'radio') return;
+    control.setAttribute('aria-invalid', 'true');
+    const container = control.closest('.field, .setting-row') || control.parentElement;
+    if (!container) return;
+    let error = [...container.querySelectorAll('[data-field-error]')].find(item => item.dataset.fieldError === control.id);
+    if (!error) {
+      error = document.createElement('p');
+      error.className = 'field-error';
+      error.id = `${control.id}-error`;
+      error.dataset.fieldError = control.id;
+      error.setAttribute('role', 'alert');
+      control.insertAdjacentElement('afterend', error);
+    }
+    error.textContent = errorMessage(control);
+    const describedBy = new Set((control.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean));
+    describedBy.add(error.id);
+    control.setAttribute('aria-describedby', [...describedBy].join(' '));
+  };
+  const clearError = control => {
+    if (!isValidatable(control) || !control.checkValidity()) return;
+    if (control.getAttribute('aria-invalid') === 'true') control.setAttribute('aria-invalid', 'false');
+    const error = [...(control.closest('.field, .setting-row')?.querySelectorAll('[data-field-error]') || [])]
+      .find(item => item.dataset.fieldError === control.id);
+    if (error) {
+      control.setAttribute('aria-describedby', (control.getAttribute('aria-describedby') || '')
+        .split(/\s+/).filter(id => id && id !== error.id).join(' '));
+      error.remove();
+    }
+  };
+  document.addEventListener('invalid', event => showError(event.target), true);
+  document.addEventListener('focusout', event => {
+    const control = event.target;
+    if (!isValidatable(control)) return;
+    if (!control.checkValidity()) showError(control);
+    else if (control.value) {
+      clearError(control);
+      control.setAttribute('aria-invalid', 'false');
+    }
+  }, true);
+  document.addEventListener('input', event => clearError(event.target), true);
+  document.addEventListener('change', event => clearError(event.target), true);
+  window.inlineValidationBound = true;
+}
+
 function bindPageInteractions() {
+  bindSearchableComboboxes();
+  bindInlineValidation();
+  const preferredSubjectFilter = document.querySelector('[data-preferred-subject-filter]');
+  preferredSubjectFilter?.addEventListener('input', event => {
+    const options = JSON.parse(event.currentTarget.dataset.options || '[]');
+    const matches = new Set(AtlasFormUtils.filterComboboxOptions(options, event.currentTarget.value).map(option => option.id));
+    let visibleCount = 0;
+    document.querySelectorAll('[data-preferred-subject-option]').forEach(label => {
+      label.hidden = !matches.has(label.dataset.preferredSubjectOption);
+      if (!label.hidden) visibleCount += 1;
+    });
+    const empty = document.querySelector('[data-preferred-subject-empty]');
+    if (empty) empty.hidden = visibleCount > 0;
+  });
+  document.querySelectorAll('[data-settings-form]').forEach(form => {
+    ['input', 'change'].forEach(eventName => form.addEventListener(eventName, event => {
+      if (event.target.matches('button, [type="submit"], [type="hidden"], [data-preferred-subject-filter]')) return;
+      form.classList.add('is-dirty');
+      const message = form.querySelector('[data-unsaved-message]');
+      if (message) message.hidden = false;
+    }));
+  });
+  if (!window.settingsDirtyWarningBound) {
+    window.addEventListener('beforeunload', event => {
+      if (!document.querySelector('[data-settings-form].is-dirty')) return;
+      event.preventDefault();
+      event.returnValue = '';
+    });
+    window.settingsDirtyWarningBound = true;
+  }
   document.querySelectorAll('[data-ai-new]').forEach(button => button.addEventListener('click', () => {
     aiConversationId = ''; aiConversation = []; aiLastError = null; aiInputValue = ''; render();
   }));
@@ -4806,7 +5007,7 @@ function bindPageInteractions() {
   const educationForm = document.getElementById('education-preferences-form');
   educationForm?.addEventListener('change', event => {
     const control = event.target;
-    if (!(control instanceof HTMLSelectElement)) return;
+    if (!(control instanceof HTMLSelectElement) && !control.matches('[data-combobox-value]')) return;
     educationSettingsDraft = structuredClone(educationSettingsDraft || state.profile.education);
     const draft = educationSettingsDraft;
     switch (control.name) {
@@ -5066,14 +5267,16 @@ function bindPageInteractions() {
     image.closest('.certificate-footer').classList.add('qr-unavailable');
     showToast('The QR image service is unavailable. Use the certificate ID to identify this local demo record.', 'warning');
   }, { once: true }));
-  document.getElementById('profile-form')?.addEventListener('submit', event => {
+  document.querySelectorAll('[data-profile-form]').forEach(profileForm => profileForm.addEventListener('submit', event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    state.profile.name = String(form.get('name')).trim().slice(0, 40);
-    state.profile.email = String(form.get('email')).trim().slice(0, 120);
+    state.profile.name = String(form.get('name') || '').trim().slice(0, 40);
+    state.profile.email = String(form.get('email') || '').trim().slice(0, 120);
     state.profile.avatar = initials(state.profile.name);
-    persist(); render(); showToast(cloudSyncReady ? 'Your profile has been updated and will sync.' : 'Your guest profile has been updated on this device.', 'success');
-  });
+    persist();
+    render();
+    showToast(cloudSyncReady ? 'Your profile has been updated and will sync.' : 'Your guest profile has been updated on this device.', 'success');
+  }));
   document.getElementById('demo-profile-form')?.addEventListener('submit', async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);

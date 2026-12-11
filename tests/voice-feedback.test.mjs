@@ -30,10 +30,14 @@ test('Voice toggle is available on quiz page and settings page', () => {
   assert.match(appSource, /data-setting-toggle="voiceFeedback"/);
 });
 
-test('Purple interface styling sets rich purple background and black text on input elements', () => {
-  assert.match(stylesSource, /--input-bg:\s*#c4b5fd/);
-  assert.match(stylesSource, /--input-text:\s*#000000/);
-  assert.match(stylesSource, /color:\s*#000000\s*!important/);
+test('Cherry palette and shared form controls define accessible theme tokens', () => {
+  assert.match(stylesSource, /--jet-900:\s*#0B0B0D/);
+  assert.match(stylesSource, /--cherry-500:\s*#D2042D/);
+  assert.match(stylesSource, /\.primary-button,[\s\S]*?color:\s*var\(--white\)\s*!important/);
+  assert.match(stylesSource, /min-height:\s*48px\s*!important/);
+  assert.match(stylesSource, /font-size:\s*16px\s*!important/);
+  assert.match(stylesSource, /outline:\s*2px solid var\(--input-border-focus\)/);
+  assert.doesNotMatch(stylesSource.slice(stylesSource.indexOf('}') + 1), /#[0-9a-f]{3,8}\b|rgba?\(\s*\d/i);
 });
 
 test('Quiz answer grading functions correctly for standard and custom question formats', () => {
