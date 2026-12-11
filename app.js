@@ -1442,6 +1442,37 @@ function dashboardPage() {
         <h2 data-system-welcome>Welcome to Atlas Learn.</h2>
         <p data-system-tagline>We're ready to learn together. Your journey starts here.</p>
       </div>
+      <div class="dashboard-system-mascot" aria-hidden="true">
+        <span class="mascot-orbit mascot-orbit-one"></span>
+        <span class="mascot-orbit mascot-orbit-two"></span>
+        <svg class="atlas-mascot-svg" viewBox="0 0 240 250" role="presentation">
+          <defs>
+            <linearGradient id="atlasBotShell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9efff"/><stop offset=".35" stop-color="#559bdf"/><stop offset=".72" stop-color="#174d91"/><stop offset="1" stop-color="#09264f"/></linearGradient>
+            <linearGradient id="atlasBotFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071b37"/><stop offset="1" stop-color="#020a18"/></linearGradient>
+            <linearGradient id="atlasBotBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#347fc9"/><stop offset=".5" stop-color="#123d76"/><stop offset="1" stop-color="#071d3c"/></linearGradient>
+            <filter id="atlasBotGlow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <ellipse cx="120" cy="226" rx="67" ry="12" fill="#168bff" opacity=".2"/>
+          <path d="M74 165 Q120 143 166 165 L184 220 Q120 244 56 220Z" fill="url(#atlasBotBody)" stroke="#67baff" stroke-width="2"/>
+          <path d="M88 176 Q120 164 152 176 L159 211 Q120 226 81 211Z" fill="#071b36" stroke="#2d8ce2" stroke-width="1.5"/>
+          <path d="M103 190 Q120 183 137 190" fill="none" stroke="#43d5ff" stroke-width="3" stroke-linecap="round" filter="url(#atlasBotGlow)"/>
+          <circle cx="120" cy="198" r="4" fill="#9cecff"/>
+          <path d="M67 179 Q48 188 47 211 M173 179 Q192 188 193 211" fill="none" stroke="#4d9ee7" stroke-width="13" stroke-linecap="round"/>
+          <circle cx="47" cy="213" r="10" fill="#1a4d87" stroke="#75caff" stroke-width="2"/>
+          <circle cx="193" cy="213" r="10" fill="#1a4d87" stroke="#75caff" stroke-width="2"/>
+          <path d="M120 43 V27" stroke="#5bbaff" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="120" cy="21" r="8" fill="#2ecfff" stroke="#c2f6ff" stroke-width="2" filter="url(#atlasBotGlow)"/>
+          <rect x="49" y="42" width="142" height="126" rx="43" fill="url(#atlasBotShell)" stroke="#a7dcff" stroke-width="2.5"/>
+          <path d="M59 84 Q66 48 105 47" fill="none" stroke="#fff" stroke-width="5" opacity=".3" stroke-linecap="round"/>
+          <rect x="61" y="68" width="118" height="79" rx="30" fill="url(#atlasBotFace)" stroke="#2d83cf" stroke-width="2"/>
+          <path d="M82 106 Q95 90 108 106 M132 106 Q145 90 158 106" fill="none" stroke="#4bdcff" stroke-width="7" stroke-linecap="round" filter="url(#atlasBotGlow)"/>
+          <path d="M100 126 Q120 139 140 126" fill="none" stroke="#7eeaff" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="52" cy="105" r="9" fill="#174b87" stroke="#8fd7ff" stroke-width="2"/>
+          <circle cx="188" cy="105" r="9" fill="#174b87" stroke="#8fd7ff" stroke-width="2"/>
+          <path d="M76 155 Q120 169 164 155" fill="none" stroke="#8fd7ff" stroke-width="2" opacity=".65"/>
+        </svg>
+        <span class="mascot-spark mascot-spark-one">✦</span><span class="mascot-spark mascot-spark-two">·</span>
+      </div>
     </section>
     <section class="hero-section" aria-label="Welcome">
       <div class="hero-copy">
