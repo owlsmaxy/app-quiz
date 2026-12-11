@@ -7363,3 +7363,27 @@ button:not(.switch) {
  .textbook-reading-page{padding:18px}
 }
 @media(prefers-reduced-motion:reduce){.textbook-chevron{transition:none}}
+
+
+/* Clear recovery action when startup does not complete */
+.loading-failure-detail {
+  max-width: min(560px, calc(100vw - 40px));
+  margin: 0;
+  color: #ffcf9c;
+  font-size: .82rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.loading-retry-button {
+  margin-top: 8px;
+  padding: 11px 18px;
+  border: 1px solid #278bff;
+  border-radius: 10px;
+  color: #f3f8ff;
+  background: linear-gradient(135deg, #087bff, #0756ba);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.loading-retry-button:hover { filter: brightness(1.12); }
+.loading-retry-button:focus-visible { outline: 2px solid #65d7ff; outline-offset: 3px; }
