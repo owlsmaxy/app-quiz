@@ -79,14 +79,8 @@ alter table public.streaks enable row level security;
 alter table public.notification_prefs enable row level security;
 alter table public.account_merge_batches enable row level security;
 
-drop policy if exists attempts_select_own on public.quiz_attempts;
-drop policy if exists attempts_insert_own on public.quiz_attempts;
 drop policy if exists attempts_update_own on public.quiz_attempts;
 drop policy if exists attempts_delete_own on public.quiz_attempts;
-create policy attempts_select_own on public.quiz_attempts
-  for select to authenticated using ((select auth.uid()) = user_id);
-create policy attempts_insert_own on public.quiz_attempts
-  for insert to authenticated with check ((select auth.uid()) = user_id);
 create policy attempts_update_own on public.quiz_attempts
   for update to authenticated using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);

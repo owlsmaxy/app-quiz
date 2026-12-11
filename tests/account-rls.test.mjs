@@ -19,7 +19,7 @@ test('account progress migration is safe to re-run and acknowledges committed me
   }
   assert.match(migration, /add column if not exists learning_state/i);
   assert.match(migration, /create unique index if not exists quiz_attempts_user_client_id_idx/i);
-  assert.match(migration, /drop policy if exists attempts_select_own/i);
+  assert.match(migration, /drop policy if exists attempts_update_own/i);
   assert.match(migration, /drop trigger if exists quiz_attempts_force_unverified/i);
   assert.match(migration, /select 1 from public\.account_merge_batches[\s\S]+?return jsonb_build_object\('batch_id', batch_key, 'duplicate', true\)/i);
 });
