@@ -1431,6 +1431,18 @@ function dashboardPage() {
   const topicProgressPercent = progress ? Math.round((progress.completedCount / Math.max(1, progress.topics.length)) * 100) : 0;
   const isPremium = hasActivePremiumMembership();
   return `
+    <section class="dashboard-system-intro" aria-label="Atlas Learn welcome">
+      <div class="dashboard-system-top"><span class="dashboard-system-mark">✦</span><span>ATLAS LEARN</span><span class="dashboard-system-status">LIVE</span></div>
+      <div class="dashboard-system-terminal">
+        <p class="dashboard-system-line"><span>&gt;</span><span data-system-line="0" data-text="Initializing Atlas Learn..."></span></p>
+        <p class="dashboard-system-line"><span>&gt;</span><span data-system-line="1" data-text="Preparing your learning space..."></span></p>
+        <p class="dashboard-system-line dashboard-system-success" data-system-line="2" data-text="✓ Your learning space is ready."></p>
+      </div>
+      <div class="dashboard-system-welcome">
+        <h2 data-system-welcome>Welcome to Atlas Learn.</h2>
+        <p data-system-tagline>We're ready to learn together. Your journey starts here.</p>
+      </div>
+    </section>
     <section class="hero-section" aria-label="Welcome">
       <div class="hero-copy">
         <div class="hero-label"><span>${icons.sparkle}</span> WELCOME TO ATLAS LEARN</div>
@@ -3936,6 +3948,40 @@ function welcomeIntroMarkup() {
     <button type="button" class="welcome-skip" data-welcome-skip aria-label="Skip welcome animation">Skip</button>
   </section>`;
 }
+function animateDashboardSystemIntro() {
+  const section = document.querySelector('.dashboard-system-intro');
+  if (!section || section.dataset.played === 'true') return;
+  section.dataset.played = 'true';
+  const reducedMotion = prefersReducedMotion();
+  const lines = [...section.querySelectorAll('[data-system-line]')];
+  const welcome = section.querySelector('[data-system-welcome]');
+  const tagline = section.querySelector('[data-system-tagline]');
+  const sleep = ms => new Promise(resolve => window.setTimeout(resolve, ms));
+
+  if (reducedMotion) {
+    lines.forEach(line => { line.textContent = line.dataset.text || ''; });
+    section.classList.add('system-intro-complete');
+    return;
+  }
+
+  (async () => {
+    for (const line of lines) {
+      const message = line.dataset.text || '';
+      line.textContent = '';
+      for (let i = 0; i < message.length; i += 1) {
+        if (!section.isConnected) return;
+        line.textContent += message[i];
+        await sleep(13);
+      }
+      await sleep(110);
+    }
+    if (!section.isConnected) return;
+    section.classList.add('system-intro-complete');
+    if (welcome) welcome.classList.add('is-visible');
+    if (tagline) tagline.classList.add('is-visible');
+  })();
+}
+
 function animateWelcomeIntro() {
   const element = document.querySelector('[data-welcome-intro]');
   if (!element) return;
@@ -4003,6 +4049,7 @@ function render() {
   const welcome = welcomeIntroMarkup();
   main.innerHTML = `${welcome}${content}`;
   if (welcome) animateWelcomeIntro();
+  if (activePage === 'home') animateDashboardSystemIntro();
   document.getElementById('globe-dots')?.insertAdjacentHTML('beforeend', globeDots());
   bindPageInteractions();
   if (activePage === 'learn' && ['subject', 'topic'].includes(educationStage)) {
