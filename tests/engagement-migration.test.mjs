@@ -30,6 +30,7 @@ test('only server grading RPCs can create verified attempts and stats', () => {
   assert.match(migration, /current_setting\('atlas\.verified_engagement_write', true\) is distinct from 'on'/i);
   assert.match(migration, /revoke insert, update, delete on public\.quiz_attempts, public\.question_stats, public\.streaks from anon, authenticated/i);
   assert.match(migration, /create or replace function public\.complete_validated_quiz\([\s\S]+?quiz_key\.correct_answers\[item_index\]/i);
+  assert.match(migration, /if existing_attempt\.verified then[\s\S]+?update public\.quiz_attempts set[\s\S]+?verified = true/i);
   assert.match(migration, /create or replace function public\.complete_daily_challenge\([\s\S]+?get_daily_challenge\(\)/i);
   assert.match(migration, /p_activity_date - 2[\s\S]+?streak_freeze_usage/i);
   assert.match(migration, /on conflict \(user_id, achievement_id\) do nothing/i);

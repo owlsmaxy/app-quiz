@@ -267,15 +267,14 @@ as $$
 declare
   current_user_id uuid := auth.uid();
   quiz_key public.engagement_quiz_keys%rowtype;
-  answers jsonb;
   answer jsonb;
   stored_answers jsonb := '[]'::jsonb;
+  existing_attempt public.quiz_attempts%rowtype;
   item_index integer := 0;
   correct_count integer := 0;
   is_correct boolean;
   selected_index integer;
   attempt_id uuid;
-  existing_quiz_id text;
   activity_date date := (now() at time zone 'Africa/Nairobi')::date;
   freeze_applied boolean;
 begin
@@ -289,6 +288,7 @@ begin
     raise exception 'The quiz answer list is incomplete';
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(current_user_id::text || ':' || p_client_id, 0));
   perform set_config('atlas.verified_engagement_write', 'on', true);
   for answer in select value from jsonb_array_elements(p_answers)
   loop
@@ -309,23 +309,65 @@ begin
     ));
   end loop;
 
-  insert into public.quiz_attempts (
-    user_id, client_id, quiz_id, title, category, score, total_questions,
-    duration_seconds, xp, premium_quiz, answers, completed_at, verified
-  ) values (
-    current_user_id, p_client_id, quiz_key.quiz_id, quiz_key.title, quiz_key.category,
-    correct_count, cardinality(quiz_key.correct_answers),
-    case when p_duration_seconds between 0 and 86400 then p_duration_seconds else null end,
-    correct_count * 10, false, jsonb_build_object('questions', stored_answers), now(), true
-  )
-  on conflict (user_id, client_id) where client_id is not null do nothing
-  returning id into attempt_id;
-
-  if attempt_id is null then
-    select id, score, total_questions, quiz_id into attempt_id, correct_count, item_index, existing_quiz_id
-    from public.quiz_attempts where user_id = current_user_id and client_id = p_client_id;
-    if existing_quiz_id <> p_quiz_id then raise exception 'Quiz attempt identifier was already used'; end if;
-    return jsonb_build_object('attempt_id', attempt_id, 'score', correct_count, 'total', item_index, 'duplicate', true, 'freeze_applied', false);
+  select * into existing_attempt from public.quiz_attempts
+  where user_id = current_user_id and client_id = p_client_id for update;
+  if found then
+    if existing_attempt.quiz_id <> p_quiz_id then raise exception 'Quiz attempt identifier was already used'; end if;
+    if existing_attempt.verified then
+      return jsonb_build_object(
+        'attempt_id', existing_attempt.id, 'score', existing_attempt.score,
+        'total', existing_attempt.total_questions, 'duplicate', true, 'freeze_applied', false
+      );
+    end if;
+    attempt_id := existing_attempt.id;
+    update public.quiz_attempts set
+      title = quiz_key.title,
+      category = quiz_key.category,
+      score = correct_count,
+      total_questions = cardinality(quiz_key.correct_answers),
+      duration_seconds = case when p_duration_seconds between 0 and 86400 then p_duration_seconds else null end,
+      xp = correct_count * 10,
+      premium_quiz = false,
+      answers = jsonb_build_object('questions', stored_answers),
+      completed_at = now(),
+      verified = true
+    where id = attempt_id;
+  else
+    insert into public.quiz_attempts (
+      user_id, client_id, quiz_id, title, category, score, total_questions,
+      duration_seconds, xp, premium_quiz, answers, completed_at, verified
+    ) values (
+      current_user_id, p_client_id, quiz_key.quiz_id, quiz_key.title, quiz_key.category,
+      correct_count, cardinality(quiz_key.correct_answers),
+      case when p_duration_seconds between 0 and 86400 then p_duration_seconds else null end,
+      correct_count * 10, false, jsonb_build_object('questions', stored_answers), now(), true
+    )
+    on conflict (user_id, client_id) where client_id is not null do nothing
+    returning id into attempt_id;
+    if attempt_id is null then
+      select * into existing_attempt from public.quiz_attempts
+      where user_id = current_user_id and client_id = p_client_id for update;
+      if existing_attempt.quiz_id <> p_quiz_id then raise exception 'Quiz attempt identifier was already used'; end if;
+      if existing_attempt.verified then
+        return jsonb_build_object(
+          'attempt_id', existing_attempt.id, 'score', existing_attempt.score,
+          'total', existing_attempt.total_questions, 'duplicate', true, 'freeze_applied', false
+        );
+      end if;
+      attempt_id := existing_attempt.id;
+      update public.quiz_attempts set
+        title = quiz_key.title,
+        category = quiz_key.category,
+        score = correct_count,
+        total_questions = cardinality(quiz_key.correct_answers),
+        duration_seconds = case when p_duration_seconds between 0 and 86400 then p_duration_seconds else null end,
+        xp = correct_count * 10,
+        premium_quiz = false,
+        answers = jsonb_build_object('questions', stored_answers),
+        completed_at = now(),
+        verified = true
+      where id = attempt_id;
+    end if;
   end if;
 
   for item_index in 1..cardinality(quiz_key.correct_answers)
