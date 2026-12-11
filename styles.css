@@ -7046,3 +7046,93 @@ button:not(.switch) {
     transition: none !important;
   }
 }
+
+
+/* Dashboard terminal-style welcome section */
+.dashboard-system-intro {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  margin: 0 0 24px;
+  padding: 22px clamp(18px, 3vw, 30px);
+  border: 1px solid rgba(23, 105, 224, .55);
+  border-radius: 20px;
+  color: #eaf2ff;
+  background: radial-gradient(ellipse at 12% 0%, rgba(16, 54, 111, .9), transparent 60%), linear-gradient(120deg, #07162e, #030914 78%);
+  box-shadow: 0 14px 42px rgba(0, 20, 55, .16);
+}
+.dashboard-system-intro::after {
+  position: absolute;
+  z-index: -1;
+  top: -90px;
+  right: -60px;
+  width: 250px;
+  height: 250px;
+  border: 1px solid rgba(48, 170, 255, .16);
+  border-radius: 50%;
+  content: "";
+  box-shadow: 0 0 55px rgba(8, 123, 255, .12);
+}
+.dashboard-system-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #b9d9ff;
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .16em;
+}
+.dashboard-system-mark {
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  border: 1px solid #1769e0;
+  border-radius: 9px;
+  color: #36c7ff;
+  background: #0b2e5c;
+  font-size: 17px;
+}
+.dashboard-system-status {
+  margin-left: auto;
+  color: #62e6aa;
+  font: 600 .62rem ui-monospace, monospace;
+  letter-spacing: .12em;
+}
+.dashboard-system-terminal {
+  margin-top: 17px;
+  font: 500 clamp(.72rem, 1.4vw, .83rem)/1.8 ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.dashboard-system-line {
+  min-height: 1.8em;
+  margin: 0;
+  color: #bcd2ed;
+  overflow-wrap: anywhere;
+}
+.dashboard-system-line > span:first-child { margin-right: 9px; color: #27baff; }
+.dashboard-system-success { color: #59e4a1; }
+.dashboard-system-welcome h2 {
+  margin: 13px 0 5px;
+  color: #f1f7ff;
+  font-size: clamp(1.35rem, 2.8vw, 1.85rem);
+  letter-spacing: -.035em;
+  opacity: 0;
+  transform: translateY(5px);
+  transition: opacity .35s ease, transform .35s ease;
+}
+.dashboard-system-welcome p {
+  margin: 0;
+  color: #9cb4d3;
+  font-size: .9rem;
+  line-height: 1.55;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .3s ease, transform .3s ease;
+}
+.dashboard-system-welcome .is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-system-welcome h2, .dashboard-system-welcome p { transition: none; }
+}
