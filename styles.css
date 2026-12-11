@@ -6741,3 +6741,57 @@ button:not(.switch) {
 .theme-dark .sidebar .nav-separator {
   border-color: #C7D8EE;
 }
+
+
+/* FINAL SIDEBAR FIX — same blue sidebar and black text in BOTH themes.
+   A medium blue is used instead of deep navy so black text remains readable. */
+.theme-dark .sidebar,
+.theme-light .sidebar {
+  color: #071426 !important;
+  background: #8DBBEE !important;
+  border-right: 1px solid #6D9FD8 !important;
+}
+.theme-dark .sidebar :is(.brand-name, .nav-caption, .nav-item,
+  .sidebar-user-copy strong, .sidebar-user-copy span,
+  .sidebar-premium strong, .sidebar-premium > span,
+  .sidebar-premium-link, .premium-sparkle),
+.theme-light .sidebar :is(.brand-name, .nav-caption, .nav-item,
+  .sidebar-user-copy strong, .sidebar-user-copy span,
+  .sidebar-premium strong, .sidebar-premium > span,
+  .sidebar-premium-link, .premium-sparkle) {
+  color: #071426 !important;
+}
+.theme-dark .sidebar .nav-item:hover,
+.theme-light .sidebar .nav-item:hover {
+  color: #071426 !important;
+  background: #A9CEF5 !important;
+}
+.theme-dark .sidebar .nav-item.active,
+.theme-light .sidebar .nav-item.active {
+  color: #071426 !important;
+  background: #C6DFFA !important;
+  border-color: #5E91CB !important;
+}
+.theme-dark .sidebar .nav-item.premium,
+.theme-light .sidebar .nav-item.premium {
+  color: #071426 !important;
+}
+.theme-dark .sidebar .nav-item.premium.active,
+.theme-light .sidebar .nav-item.premium.active {
+  color: #071426 !important;
+  background: #F3D58A !important;
+}
+.theme-dark .sidebar .sidebar-premium,
+.theme-light .sidebar .sidebar-premium {
+  color: #071426 !important;
+  background: #A9CEF5 !important;
+  border-color: #6D9FD8 !important;
+}
+.theme-dark .sidebar .sidebar-premium-link,
+.theme-light .sidebar .sidebar-premium-link {
+  color: #071426 !important;
+}
+.theme-dark .sidebar :is(.sidebar-bottom, .sidebar-user, .nav-separator),
+.theme-light .sidebar :is(.sidebar-bottom, .sidebar-user, .nav-separator) {
+  border-color: #6D9FD8 !important;
+}
