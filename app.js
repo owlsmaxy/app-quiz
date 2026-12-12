@@ -4531,7 +4531,7 @@ function subjectLibraryPage() {
           <div class="textbook-chapter-list">${area.courses.map(course => `<details class="textbook-chapter" ${course.chapterNumber === 1 ? 'open' : ''}>
             <summary><span class="textbook-chapter-number">${String(course.chapterNumber).padStart(2, '0')}</span><span class="textbook-chapter-copy"><strong>Chapter ${course.chapterNumber}: ${escapeHTML(course.name)}</strong><small>${escapeHTML(course.description || '')}</small></span><span class="textbook-chapter-count">${course.subtopics?.length || 0} sections</span><span class="textbook-chevron" aria-hidden="true">⌄</span></summary>
             <div class="textbook-section-list">${course.topics.map((topic, topicIndex) => `<button type="button" class="textbook-section-row" data-open-topic="${escapeHTML(topic.id)}" data-subject-id="${escapeHTML(subject.id)}">
-              <span class="textbook-section-number">${course.chapterNumber}.${topicIndex + 1}</span><span class="textbook-section-copy"><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description || '')}</small><em>${topic.lessons?.length || 0} note${topic.lessons?.length === 1 ? '' : 's'}${topic.practiceQuestions?.length ? ` · ${topic.practiceQuestions.length} practice questions` : ''}</em></span><span class="textbook-section-open" aria-hidden="true">Read →</span>
+              <span class="textbook-section-number">${course.chapterNumber}.${topicIndex + 1}</span><span class="textbook-section-copy"><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description || '')}</small><em>${topic.lessons?.length || 0} note${topic.lessons?.length === 1 ? '' : 's'}${topic.practiceQuestions?.length ? ` · ${topic.practiceQuestions.length} practice questions` : ''}${AtlasTextbook.hasFullLesson(topic.id) ? '<i class="textbook-full-badge">Full lesson</i>' : ''}${AtlasTextbook.topicProgressPercent(topic.id) ? `<i class="textbook-progress-badge">${AtlasTextbook.topicProgressPercent(topic.id)}% done</i>` : ''}</em></span><span class="textbook-section-open" aria-hidden="true">Read →</span>
             </button>`).join('')}</div>
           </details>`).join('')}</div>
         </section>`).join('') : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No matching sections</h3><p>Try another search term.</p></div>'}
@@ -4575,6 +4575,10 @@ function topicPage() {
   const visibleLessons = query ? lessons.filter(lesson => `${lesson.title} ${lesson.content}`.toLocaleLowerCase().includes(query)) : lessons;
   const bookmarked = SubjectCatalogue.isBookmarked(topic.id, 'topic');
   const headingActions = `<div class="heading-actions"><button class="secondary-button" data-toggle-bookmark-topic>${bookmarked ? 'Unsave' : 'Save'} topic ${icons.book}</button><button class="secondary-button" data-ask-atlas-topic>Ask Atlas AI about this topic ${icons.chat}</button></div>`;
+  if (window.AtlasTextbook) {
+    activeLessonId = '';
+    return AtlasTextbook.render(subject, topic, { materials, bookmarked });
+  }
   if (activeLessonId) {
     const lesson = SubjectCatalogue.getLesson(activeLessonId);
     if (lesson) return `${pageHeading('STUDY NOTE', lesson.title, `${escapeHTML(subject.name)} · ${escapeHTML(topic.name)}`, '<button type="button" class="secondary-button" data-back-to-topic>← Back to topic</button>')}
@@ -5702,6 +5706,9 @@ function bindPageInteractions() {
   }));
   document.querySelectorAll('[data-back-to-subjects]').forEach(button => button.addEventListener('click', () => {
     activeSubjectId = ''; activeTopicId = ''; activeSubtopicId = ''; activeLessonId = ''; subjectLibraryQuery = ''; navigate('explore-subjects');
+  }));
+  document.querySelectorAll('[data-tb-back]').forEach(button => button.addEventListener('click', () => {
+    activeTopicId = ''; activeSubtopicId = ''; activeLessonId = ''; topicSearchQuery = ''; navigate('explore-subjects');
   }));
   document.querySelectorAll('[data-back-to-topic]').forEach(button => button.addEventListener('click', () => {
     activeLessonId = ''; topicSearchQuery = ''; render();
