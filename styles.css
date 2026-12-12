@@ -7477,3 +7477,8 @@ button:not(.switch) {
   .tb-objectives, .tb-section { padding:18px 16px; }
   .tb-pager { grid-template-columns:1fr; }
 }
+.tb-reader .tb-option { align-items:center; min-height:0; padding:7px 10px; margin:2px 0; gap:12px; line-height:1.4; }
+.tb-reader .tb-option input { margin:0; width:18px; height:18px; flex:0 0 18px; }
+.tb-reader .tb-option span { line-height:1.4; }
+.tb-reader .tb-option input[type="radio"] { min-height:0; height:18px; padding:0; }
+.tb-check .tb-button { margin-top:12px; }

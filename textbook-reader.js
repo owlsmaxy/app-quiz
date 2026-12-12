@@ -86,22 +86,26 @@
     const sectionIds = data.sections.map(section => section.id);
     const summary = progressSummary(topic.id, sectionIds);
     const bookmarked = Boolean(context.bookmarked);
+    const o = Object.assign({ backAttr: 'data-tb-back', navAttr: '', practiceAttr: 'data-practice-topic', ask: true }, context);
     const course = topic.course;
     const siblings = course?.subtopics || [];
     const position = siblings.findIndex(item => item.id === topic.id);
     const previous = position > 0 ? siblings[position - 1] : null;
     const next = position >= 0 && position < siblings.length - 1 ? siblings[position + 1] : null;
     const navLink = (item, label) => item
-      ? `<button type="button" class="tb-nav-card" data-open-topic="${esc(item.id)}" data-subject-id="${esc(subject.id)}"><small>${label}</small><strong>${esc(item.name)}</strong></button>`
+      ? `<button type="button" class="tb-nav-card" ${o.navAttr ? `${o.navAttr}="${esc(item.id)}"` : `data-open-topic="${esc(item.id)}" data-subject-id="${esc(subject.id)}"`}><small>${label}</small><strong>${esc(item.name)}</strong></button>`
       : '<span></span>';
+    const practiceButton = label => o.practiceAttr
+      ? `<button type="button" class="tb-button${label.block ? ' tb-button-block' : ''}" ${o.practiceAttr}="${esc(topic.id)}">${label.text}</button>`
+      : `<button type="button" class="tb-button${label.block ? ' tb-button-block' : ''}" ${o.backAttr}>✓ Back to contents</button>`;
     return `<div class="tb-reader" data-tb-topic="${esc(topic.id)}">
       <header class="tb-hero">
-        <div class="tb-crumbs"><button type="button" class="tb-link" data-tb-back>← ${esc(subject.name)} · Contents</button><span>${esc(course?.name || '')}</span></div>
+        <div class="tb-crumbs"><button type="button" class="tb-link" ${o.backAttr}>← ${esc(subject.name)} · Contents</button><span>${esc(course?.name || '')}</span></div>
         <h1>${esc(topic.name)}</h1>
         <p>${esc(data.intro)}</p>
         <div class="tb-hero-actions">
-          <button type="button" class="tb-button" data-toggle-bookmark-topic>${bookmarked ? '★ Saved' : '☆ Save topic'}</button>
-          <button type="button" class="tb-button tb-button-ghost" data-ask-atlas-topic>Ask Atlas AI</button>
+          <button type="button" class="tb-button" data-tb-bookmark="${esc(topic.id)}" data-name="${esc(topic.name)}">${bookmarked ? '★ Saved' : '☆ Save topic'}</button>
+          ${o.ask ? '<button type="button" class="tb-button tb-button-ghost" data-ask-atlas-topic>Ask Atlas AI</button>' : ''}
         </div>
         ${data.draft ? '<p class="tb-draft-note">A full illustrated lesson for this topic is still being written. You are reading the short notes available so far.</p>' : ''}
       </header>
@@ -112,7 +116,7 @@
             <div class="tb-progress" data-tb-progress><div class="tb-progress-bar"><span style="width:${summary.percent}%"></span></div><small><b data-tb-progress-count>${summary.count}</b> of ${summary.total} sections done</small></div>
             <ol>${data.sections.map((section, index) => `<li><button type="button" class="tb-toc-item ${p.done[section.id] ? 'is-done' : ''}" data-tb-jump="${esc(secDomId(topic.id, section.id))}" data-tb-toc-for="${esc(section.id)}"><span class="tb-toc-mark">${p.done[section.id] ? '✓' : index + 1}</span><span>${esc(section.title)}</span></button></li>`).join('')}
             ${data.summary?.length ? `<li><button type="button" class="tb-toc-item" data-tb-jump="${esc(secDomId(topic.id, 'summary'))}"><span class="tb-toc-mark">★</span><span>Summary</span></button></li>` : ''}</ol>
-            <button type="button" class="tb-button tb-button-block" data-practice-topic="${esc(topic.id)}">Practise this topic →</button>
+            ${practiceButton({ text: 'Practise this topic →', block: true })}
           </div>
         </nav>
         <article class="tb-article">
@@ -126,7 +130,7 @@
             <button type="button" class="tb-button tb-done-button" data-tb-done="${esc(section.id)}">${p.done[section.id] ? '✓ Section completed' : 'Mark section as complete'}</button>
           </section>`).join('')}
           ${data.summary?.length ? `<section class="tb-section tb-summary" id="${esc(secDomId(topic.id, 'summary'))}"><h2><span class="tb-sec-number">★</span>Summary</h2><ul>${data.summary.map(item => `<li>${esc(item)}</li>`).join('')}</ul>
-            <button type="button" class="tb-button" data-practice-topic="${esc(topic.id)}">Ready? Practise this topic →</button></section>` : ''}
+            ${practiceButton({ text: 'Ready? Practise this topic →' })}</section>` : ''}
           <div class="tb-pager">${navLink(previous, '← Previous section')}${navLink(next, 'Next section →')}</div>
         </article>
       </div>
@@ -157,6 +161,14 @@
   function onClick(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    const bookmark = target.closest('[data-tb-bookmark]');
+    if (bookmark) {
+      if (window.SubjectCatalogue?.toggleBookmark) {
+        const saved = window.SubjectCatalogue.toggleBookmark(bookmark.dataset.tbBookmark, 'topic', bookmark.dataset.name || '');
+        bookmark.textContent = saved ? '★ Saved' : '☆ Save topic';
+      }
+      return;
+    }
     const jump = target.closest('[data-tb-jump]');
     if (jump) {
       document.getElementById(jump.dataset.tbJump)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
