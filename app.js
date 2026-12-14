@@ -35,69 +35,87 @@ const categories = [
 ];
 
 const quizzes = [
-  { id: 'math-foundations', title: 'Math Foundations', category: 'math', difficulty: 'Easy', duration: 5, description: 'Build confidence with everyday numbers and patterns.', questions: [
-    { prompt: 'What is 15% of 200?', options: ['20', '30', '35', '40'], answer: 1, explanation: '10% of 200 is 20 and 5% is 10, so 15% is 30.' },
-    { prompt: 'Which number is a prime number?', options: ['21', '27', '29', '33'], answer: 2, explanation: '29 has no divisors other than 1 and itself.' },
-    { prompt: 'A rectangle is 8 cm long and 5 cm wide. What is its area?', options: ['13 cm²', '26 cm²', '40 cm²', '80 cm²'], answer: 2, explanation: 'Area is length multiplied by width: 8 × 5 = 40 cm².' },
-    { prompt: 'What is the next number in the sequence: 3, 6, 12, 24, …?', options: ['30', '36', '42', '48'], answer: 3, explanation: 'Each number doubles, so the next number is 24 × 2 = 48.' },
-    { prompt: 'What is 7 × 8?', options: ['54', '56', '58', '64'], answer: 1, explanation: '7 multiplied by 8 equals 56.' }
-  ] },
-  { id: 'math-algebra', title: 'Algebra Essentials', category: 'math', difficulty: 'Medium', duration: 6, description: 'Put your equation-solving skills to the test.', questions: [
-    { prompt: 'If 3x + 4 = 19, what is x?', options: ['3', '4', '5', '6'], answer: 2, explanation: 'Subtract 4 to get 3x = 15, then divide by 3. x = 5.' },
-    { prompt: 'Which expression is equivalent to 2(a + 3)?', options: ['2a + 3', '2a + 6', 'a + 6', '5a'], answer: 1, explanation: 'Distribute 2 across both terms: 2 × a + 2 × 3 = 2a + 6.' },
-    { prompt: 'What is the value of y when y/4 = 7?', options: ['11', '21', '28', '32'], answer: 2, explanation: 'Multiply both sides by 4: y = 28.' },
-    { prompt: 'Which is the slope of the line y = 5x - 2?', options: ['-2', '2', '5', '-5'], answer: 2, explanation: 'In y = mx + b, the coefficient m is the slope. Here, m = 5.' },
-    { prompt: 'Solve: 2x - 6 = 10.', options: ['2', '4', '8', '16'], answer: 2, explanation: 'Add 6 to both sides to get 2x = 16, then x = 8.' }
-  ] },
-  { id: 'code-basics', title: 'Coding Fundamentals', category: 'code', difficulty: 'Easy', duration: 5, description: 'Explore the building blocks behind everyday software.', questions: [
-    { prompt: 'What does a variable do in a program?', options: ['Stores a value', 'Deletes a file', 'Draws a picture', 'Connects to Wi-Fi'], answer: 0, explanation: 'A variable is a named place to store a value a program can use.' },
-    { prompt: 'Which is commonly used to repeat a block of code?', options: ['A loop', 'A comment', 'A string', 'A constant'], answer: 0, explanation: 'A loop repeats its block while a condition is met or for a set number of times.' },
-    { prompt: 'What is HTML primarily used to describe?', options: ['Page structure', 'Image editing', 'Network routing', 'Database backups'], answer: 0, explanation: 'HTML provides the structure and meaning of content on a web page.' },
-    { prompt: 'What does a Boolean value represent?', options: ['A whole number', 'True or false', 'A paragraph', 'A date and time'], answer: 1, explanation: 'A Boolean has one of two values: true or false.' },
-    { prompt: 'Which symbol commonly begins a single-line comment in JavaScript?', options: ['//', '<!--', '**', '##'], answer: 0, explanation: 'In JavaScript, // begins a single-line comment.' }
-  ] },
-  { id: 'code-web', title: 'How the Web Works', category: 'code', difficulty: 'Medium', duration: 6, description: 'From browser requests to the pages you see.', questions: [
-    { prompt: 'What does HTTPS add to HTTP?', options: ['Encrypted communication', 'Larger images', 'Faster typing', 'Offline storage'], answer: 0, explanation: 'HTTPS uses TLS to encrypt data exchanged between the browser and server.' },
-    { prompt: 'What does a DNS lookup help a browser find?', options: ['A server IP address', 'A password', 'A page font', 'A screen size'], answer: 0, explanation: 'DNS translates a domain name into an IP address that identifies a server.' },
-    { prompt: 'Which language is used to style web pages?', options: ['CSS', 'SQL', 'Bash', 'Markdown'], answer: 0, explanation: 'CSS controls the presentation and layout of web page content.' },
-    { prompt: 'What is a web browser?', options: ['Software that requests and displays web content', 'A type of database', 'A programming language', 'An internet cable'], answer: 0, explanation: 'A browser requests resources from the web and renders them for people.' },
-    { prompt: 'What does responsive design help a page do?', options: ['Adapt to different screen sizes', 'Avoid all images', 'Run without a browser', 'Store passwords'], answer: 0, explanation: 'Responsive layouts adapt to screens of different sizes and orientations.' }
-  ] },
-  { id: 'science-space', title: 'Our Solar System', category: 'science', difficulty: 'Easy', duration: 5, description: 'Take a quick tour of our cosmic neighborhood.', questions: [
-    { prompt: 'Which planet is closest to the Sun?', options: ['Venus', 'Mercury', 'Earth', 'Mars'], answer: 1, explanation: 'Mercury is the innermost planet in our solar system.' },
-    { prompt: 'What is the largest planet in our solar system?', options: ['Saturn', 'Neptune', 'Jupiter', 'Earth'], answer: 2, explanation: 'Jupiter is the largest planet by both diameter and mass.' },
-    { prompt: 'What do we call a rocky object that enters Earth’s atmosphere and glows?', options: ['Meteor', 'Comet', 'Asteroid belt', 'Nebula'], answer: 0, explanation: 'The streak of light is a meteor; if a piece reaches the ground, it is a meteorite.' },
-    { prompt: 'What causes the phases of the Moon?', options: ['Earth’s shadow every night', 'The changing view of its sunlit half', 'Clouds in space', 'The Moon changing shape'], answer: 1, explanation: 'We see different portions of the Moon’s sunlit half as it orbits Earth.' },
-    { prompt: 'Which planet is known for its prominent rings?', options: ['Mars', 'Venus', 'Saturn', 'Mercury'], answer: 2, explanation: 'Saturn has an extensive and easily visible ring system.' }
-  ] },
-  { id: 'science-biology', title: 'Living Systems', category: 'science', difficulty: 'Medium', duration: 6, description: 'Discover the remarkable systems within living things.', questions: [
-    { prompt: 'Which cell structure contains most genetic information?', options: ['Nucleus', 'Cell wall', 'Ribosome', 'Vacuole'], answer: 0, explanation: 'In eukaryotic cells, most DNA is held in the nucleus.' },
-    { prompt: 'What process do plants use to turn sunlight into chemical energy?', options: ['Respiration', 'Photosynthesis', 'Fermentation', 'Digestion'], answer: 1, explanation: 'Photosynthesis uses light energy to make sugars from carbon dioxide and water.' },
-    { prompt: 'Which molecule carries genetic instructions in most organisms?', options: ['DNA', 'Glucose', 'Chlorophyll', 'Water'], answer: 0, explanation: 'DNA stores the hereditary instructions used in the development and function of organisms.' },
-    { prompt: 'What is the basic structural unit of living things?', options: ['Atom', 'Organ', 'Cell', 'Tissue'], answer: 2, explanation: 'The cell is the basic structural and functional unit of life.' },
-    { prompt: 'Which organ pumps blood around the human body?', options: ['Lung', 'Heart', 'Kidney', 'Liver'], answer: 1, explanation: 'The heart pumps blood through the body’s circulatory system.' }
-  ] },
-  { id: 'history-ancient', title: 'Ancient Civilizations', category: 'history', difficulty: 'Easy', duration: 5, description: 'Meet the early cultures that shaped our world.', questions: [
-    { prompt: 'Along which river did ancient Egyptian civilization flourish?', options: ['Nile', 'Tigris', 'Danube', 'Amazon'], answer: 0, explanation: 'The Nile’s seasonal floods helped sustain ancient Egyptian agriculture.' },
-    { prompt: 'Which ancient civilization developed cuneiform writing?', options: ['Sumerians', 'Romans', 'Vikings', 'Aztecs'], answer: 0, explanation: 'Sumerians in Mesopotamia developed one of the earliest known writing systems, cuneiform.' },
-    { prompt: 'The ancient city of Athens is located in which modern country?', options: ['Italy', 'Greece', 'Egypt', 'Turkey'], answer: 1, explanation: 'Athens is the capital of modern Greece.' },
-    { prompt: 'What was the main material used to build the Roman Colosseum?', options: ['Concrete and stone', 'Wood and clay', 'Glass and steel', 'Mud brick'], answer: 0, explanation: 'The Colosseum was built from materials including Roman concrete, travertine, and tuff.' },
-    { prompt: 'Which civilization built Machu Picchu?', options: ['Maya', 'Inca', 'Olmec', 'Phoenician'], answer: 1, explanation: 'Machu Picchu was built by the Inca in the Andes of present-day Peru.' }
-  ] },
-  { id: 'history-modern', title: 'A Turning Point: 20th Century', category: 'history', difficulty: 'Hard', description: 'Connect the events that reshaped the modern era.', duration: 6, questions: [
-    { prompt: 'In which year did the first human land on the Moon?', options: ['1959', '1965', '1969', '1972'], answer: 2, explanation: 'Apollo 11 landed on the Moon in July 1969.' },
-    { prompt: 'The United Nations was founded in which year?', options: ['1919', '1939', '1945', '1955'], answer: 2, explanation: 'The UN officially came into existence on October 24, 1945.' },
-    { prompt: 'Which wall became a symbol of the Cold War division of Berlin?', options: ['Great Wall', 'Berlin Wall', 'Hadrian’s Wall', 'Western Wall'], answer: 1, explanation: 'The Berlin Wall divided East and West Berlin from 1961 until 1989.' },
-    { prompt: 'In which year did India gain independence from British rule?', options: ['1937', '1942', '1947', '1950'], answer: 2, explanation: 'India became independent on August 15, 1947.' },
-    { prompt: 'Which 20th-century agreement established the European Economic Community?', options: ['Treaty of Rome', 'Treaty of Versailles', 'Treaty of Utrecht', 'Treaty of Paris'], answer: 0, explanation: 'The 1957 Treaty of Rome established the European Economic Community.' }
-  ] },
-  { id: 'premium-ai', title: 'AI & Machine Learning', category: 'code', difficulty: 'Hard', premium: true, description: 'Explore the ideas behind modern intelligent systems.', duration: 8, questions: [
-    { prompt: 'What does a training dataset help a supervised learning model do?', options: ['Learn relationships between examples and labels', 'Replace its processor', 'Encrypt all network traffic', 'Create a new programming language'], answer: 0, explanation: 'A supervised model learns patterns by comparing examples with their known labels.' },
-    { prompt: 'What is overfitting?', options: ['A model learns training details too specifically and generalizes poorly', 'A model has no parameters', 'A dataset contains only images', 'A model runs without data'], answer: 0, explanation: 'An overfit model performs well on training data but poorly on new examples.' },
-    { prompt: 'In a neural network, what is a weight?', options: ['A learned value that influences a connection', 'A file format', 'The number of rows in a table', 'A type of monitor'], answer: 0, explanation: 'Weights are learned parameters that determine how strongly inputs influence a neuron.' },
-    { prompt: 'Why is a test dataset kept separate from training?', options: ['To estimate performance on unseen data', 'To make training take longer', 'To hide the model architecture', 'To reduce the number of labels'], answer: 0, explanation: 'Unseen test data helps measure how well a model generalizes beyond its training examples.' },
-    { prompt: 'What does a classification model predict?', options: ['A category or class', 'Only a paragraph', 'A database schema', 'A network cable length'], answer: 0, explanation: 'Classification predicts a discrete label, such as a category or class.' }
-  ] }
+  {
+    id: 'math-foundations', title: 'Math Foundations', category: 'math', difficulty: 'Easy', duration: 5, description: 'Build confidence with everyday numbers and patterns.', questions: [
+      { prompt: 'What is 15% of 200?', options: ['20', '30', '35', '40'], answer: 1, explanation: '10% of 200 is 20 and 5% is 10, so 15% is 30.' },
+      { prompt: 'Which number is a prime number?', options: ['21', '27', '29', '33'], answer: 2, explanation: '29 has no divisors other than 1 and itself.' },
+      { prompt: 'A rectangle is 8 cm long and 5 cm wide. What is its area?', options: ['13 cm²', '26 cm²', '40 cm²', '80 cm²'], answer: 2, explanation: 'Area is length multiplied by width: 8 × 5 = 40 cm².' },
+      { prompt: 'What is the next number in the sequence: 3, 6, 12, 24, …?', options: ['30', '36', '42', '48'], answer: 3, explanation: 'Each number doubles, so the next number is 24 × 2 = 48.' },
+      { prompt: 'What is 7 × 8?', options: ['54', '56', '58', '64'], answer: 1, explanation: '7 multiplied by 8 equals 56.' }
+    ]
+  },
+  {
+    id: 'math-algebra', title: 'Algebra Essentials', category: 'math', difficulty: 'Medium', duration: 6, description: 'Put your equation-solving skills to the test.', questions: [
+      { prompt: 'If 3x + 4 = 19, what is x?', options: ['3', '4', '5', '6'], answer: 2, explanation: 'Subtract 4 to get 3x = 15, then divide by 3. x = 5.' },
+      { prompt: 'Which expression is equivalent to 2(a + 3)?', options: ['2a + 3', '2a + 6', 'a + 6', '5a'], answer: 1, explanation: 'Distribute 2 across both terms: 2 × a + 2 × 3 = 2a + 6.' },
+      { prompt: 'What is the value of y when y/4 = 7?', options: ['11', '21', '28', '32'], answer: 2, explanation: 'Multiply both sides by 4: y = 28.' },
+      { prompt: 'Which is the slope of the line y = 5x - 2?', options: ['-2', '2', '5', '-5'], answer: 2, explanation: 'In y = mx + b, the coefficient m is the slope. Here, m = 5.' },
+      { prompt: 'Solve: 2x - 6 = 10.', options: ['2', '4', '8', '16'], answer: 2, explanation: 'Add 6 to both sides to get 2x = 16, then x = 8.' }
+    ]
+  },
+  {
+    id: 'code-basics', title: 'Coding Fundamentals', category: 'code', difficulty: 'Easy', duration: 5, description: 'Explore the building blocks behind everyday software.', questions: [
+      { prompt: 'What does a variable do in a program?', options: ['Stores a value', 'Deletes a file', 'Draws a picture', 'Connects to Wi-Fi'], answer: 0, explanation: 'A variable is a named place to store a value a program can use.' },
+      { prompt: 'Which is commonly used to repeat a block of code?', options: ['A loop', 'A comment', 'A string', 'A constant'], answer: 0, explanation: 'A loop repeats its block while a condition is met or for a set number of times.' },
+      { prompt: 'What is HTML primarily used to describe?', options: ['Page structure', 'Image editing', 'Network routing', 'Database backups'], answer: 0, explanation: 'HTML provides the structure and meaning of content on a web page.' },
+      { prompt: 'What does a Boolean value represent?', options: ['A whole number', 'True or false', 'A paragraph', 'A date and time'], answer: 1, explanation: 'A Boolean has one of two values: true or false.' },
+      { prompt: 'Which symbol commonly begins a single-line comment in JavaScript?', options: ['//', '<!--', '**', '##'], answer: 0, explanation: 'In JavaScript, // begins a single-line comment.' }
+    ]
+  },
+  {
+    id: 'code-web', title: 'How the Web Works', category: 'code', difficulty: 'Medium', duration: 6, description: 'From browser requests to the pages you see.', questions: [
+      { prompt: 'What does HTTPS add to HTTP?', options: ['Encrypted communication', 'Larger images', 'Faster typing', 'Offline storage'], answer: 0, explanation: 'HTTPS uses TLS to encrypt data exchanged between the browser and server.' },
+      { prompt: 'What does a DNS lookup help a browser find?', options: ['A server IP address', 'A password', 'A page font', 'A screen size'], answer: 0, explanation: 'DNS translates a domain name into an IP address that identifies a server.' },
+      { prompt: 'Which language is used to style web pages?', options: ['CSS', 'SQL', 'Bash', 'Markdown'], answer: 0, explanation: 'CSS controls the presentation and layout of web page content.' },
+      { prompt: 'What is a web browser?', options: ['Software that requests and displays web content', 'A type of database', 'A programming language', 'An internet cable'], answer: 0, explanation: 'A browser requests resources from the web and renders them for people.' },
+      { prompt: 'What does responsive design help a page do?', options: ['Adapt to different screen sizes', 'Avoid all images', 'Run without a browser', 'Store passwords'], answer: 0, explanation: 'Responsive layouts adapt to screens of different sizes and orientations.' }
+    ]
+  },
+  {
+    id: 'science-space', title: 'Our Solar System', category: 'science', difficulty: 'Easy', duration: 5, description: 'Take a quick tour of our cosmic neighborhood.', questions: [
+      { prompt: 'Which planet is closest to the Sun?', options: ['Venus', 'Mercury', 'Earth', 'Mars'], answer: 1, explanation: 'Mercury is the innermost planet in our solar system.' },
+      { prompt: 'What is the largest planet in our solar system?', options: ['Saturn', 'Neptune', 'Jupiter', 'Earth'], answer: 2, explanation: 'Jupiter is the largest planet by both diameter and mass.' },
+      { prompt: 'What do we call a rocky object that enters Earth’s atmosphere and glows?', options: ['Meteor', 'Comet', 'Asteroid belt', 'Nebula'], answer: 0, explanation: 'The streak of light is a meteor; if a piece reaches the ground, it is a meteorite.' },
+      { prompt: 'What causes the phases of the Moon?', options: ['Earth’s shadow every night', 'The changing view of its sunlit half', 'Clouds in space', 'The Moon changing shape'], answer: 1, explanation: 'We see different portions of the Moon’s sunlit half as it orbits Earth.' },
+      { prompt: 'Which planet is known for its prominent rings?', options: ['Mars', 'Venus', 'Saturn', 'Mercury'], answer: 2, explanation: 'Saturn has an extensive and easily visible ring system.' }
+    ]
+  },
+  {
+    id: 'science-biology', title: 'Living Systems', category: 'science', difficulty: 'Medium', duration: 6, description: 'Discover the remarkable systems within living things.', questions: [
+      { prompt: 'Which cell structure contains most genetic information?', options: ['Nucleus', 'Cell wall', 'Ribosome', 'Vacuole'], answer: 0, explanation: 'In eukaryotic cells, most DNA is held in the nucleus.' },
+      { prompt: 'What process do plants use to turn sunlight into chemical energy?', options: ['Respiration', 'Photosynthesis', 'Fermentation', 'Digestion'], answer: 1, explanation: 'Photosynthesis uses light energy to make sugars from carbon dioxide and water.' },
+      { prompt: 'Which molecule carries genetic instructions in most organisms?', options: ['DNA', 'Glucose', 'Chlorophyll', 'Water'], answer: 0, explanation: 'DNA stores the hereditary instructions used in the development and function of organisms.' },
+      { prompt: 'What is the basic structural unit of living things?', options: ['Atom', 'Organ', 'Cell', 'Tissue'], answer: 2, explanation: 'The cell is the basic structural and functional unit of life.' },
+      { prompt: 'Which organ pumps blood around the human body?', options: ['Lung', 'Heart', 'Kidney', 'Liver'], answer: 1, explanation: 'The heart pumps blood through the body’s circulatory system.' }
+    ]
+  },
+  {
+    id: 'history-ancient', title: 'Ancient Civilizations', category: 'history', difficulty: 'Easy', duration: 5, description: 'Meet the early cultures that shaped our world.', questions: [
+      { prompt: 'Along which river did ancient Egyptian civilization flourish?', options: ['Nile', 'Tigris', 'Danube', 'Amazon'], answer: 0, explanation: 'The Nile’s seasonal floods helped sustain ancient Egyptian agriculture.' },
+      { prompt: 'Which ancient civilization developed cuneiform writing?', options: ['Sumerians', 'Romans', 'Vikings', 'Aztecs'], answer: 0, explanation: 'Sumerians in Mesopotamia developed one of the earliest known writing systems, cuneiform.' },
+      { prompt: 'The ancient city of Athens is located in which modern country?', options: ['Italy', 'Greece', 'Egypt', 'Turkey'], answer: 1, explanation: 'Athens is the capital of modern Greece.' },
+      { prompt: 'What was the main material used to build the Roman Colosseum?', options: ['Concrete and stone', 'Wood and clay', 'Glass and steel', 'Mud brick'], answer: 0, explanation: 'The Colosseum was built from materials including Roman concrete, travertine, and tuff.' },
+      { prompt: 'Which civilization built Machu Picchu?', options: ['Maya', 'Inca', 'Olmec', 'Phoenician'], answer: 1, explanation: 'Machu Picchu was built by the Inca in the Andes of present-day Peru.' }
+    ]
+  },
+  {
+    id: 'history-modern', title: 'A Turning Point: 20th Century', category: 'history', difficulty: 'Hard', description: 'Connect the events that reshaped the modern era.', duration: 6, questions: [
+      { prompt: 'In which year did the first human land on the Moon?', options: ['1959', '1965', '1969', '1972'], answer: 2, explanation: 'Apollo 11 landed on the Moon in July 1969.' },
+      { prompt: 'The United Nations was founded in which year?', options: ['1919', '1939', '1945', '1955'], answer: 2, explanation: 'The UN officially came into existence on October 24, 1945.' },
+      { prompt: 'Which wall became a symbol of the Cold War division of Berlin?', options: ['Great Wall', 'Berlin Wall', 'Hadrian’s Wall', 'Western Wall'], answer: 1, explanation: 'The Berlin Wall divided East and West Berlin from 1961 until 1989.' },
+      { prompt: 'In which year did India gain independence from British rule?', options: ['1937', '1942', '1947', '1950'], answer: 2, explanation: 'India became independent on August 15, 1947.' },
+      { prompt: 'Which 20th-century agreement established the European Economic Community?', options: ['Treaty of Rome', 'Treaty of Versailles', 'Treaty of Utrecht', 'Treaty of Paris'], answer: 0, explanation: 'The 1957 Treaty of Rome established the European Economic Community.' }
+    ]
+  },
+  {
+    id: 'premium-ai', title: 'AI & Machine Learning', category: 'code', difficulty: 'Hard', premium: true, description: 'Explore the ideas behind modern intelligent systems.', duration: 8, questions: [
+      { prompt: 'What does a training dataset help a supervised learning model do?', options: ['Learn relationships between examples and labels', 'Replace its processor', 'Encrypt all network traffic', 'Create a new programming language'], answer: 0, explanation: 'A supervised model learns patterns by comparing examples with their known labels.' },
+      { prompt: 'What is overfitting?', options: ['A model learns training details too specifically and generalizes poorly', 'A model has no parameters', 'A dataset contains only images', 'A model runs without data'], answer: 0, explanation: 'An overfit model performs well on training data but poorly on new examples.' },
+      { prompt: 'In a neural network, what is a weight?', options: ['A learned value that influences a connection', 'A file format', 'The number of rows in a table', 'A type of monitor'], answer: 0, explanation: 'Weights are learned parameters that determine how strongly inputs influence a neuron.' },
+      { prompt: 'Why is a test dataset kept separate from training?', options: ['To estimate performance on unseen data', 'To make training take longer', 'To hide the model architecture', 'To reduce the number of labels'], answer: 0, explanation: 'Unseen test data helps measure how well a model generalizes beyond its training examples.' },
+      { prompt: 'What does a classification model predict?', options: ['A category or class', 'Only a paragraph', 'A database schema', 'A network cable length'], answer: 0, explanation: 'Classification predicts a discrete label, such as a category or class.' }
+    ]
+  }
 ];
 
 const navItems = [
@@ -369,6 +387,8 @@ function loadState(sourceKey = storageKey) {
 let state = loadState();
 let activePage = 'home';
 let educationStage = null;
+let educationCatalogueTopicId = '';
+let educationNotesTopicId = '';
 let educationSearchQuery = '';
 let educationTopicSearchQuery = '';
 let educationSettingsDraft = null;
@@ -514,12 +534,12 @@ async function verifyPendingAttempts() {
       response = attempt.dailyChallenge
         ? await window.AtlasCloud.completeDailyChallenge(attempt.answers, attempt.challengeDate, cloudSession.user.id)
         : await window.AtlasCloud.completeValidatedQuiz(
-            attempt.quizId,
-            attempt.answers,
-            attempt.clientId,
-            attempt.durationSeconds,
-            cloudSession.user.id
-          );
+          attempt.quizId,
+          attempt.answers,
+          attempt.clientId,
+          attempt.durationSeconds,
+          cloudSession.user.id
+        );
     } catch (error) {
       console.error('Atlas Learn could not verify a completed quiz.', error);
       showToast('Your result is saved locally. Server verification will retry when your connection is back.', 'warning');
@@ -775,12 +795,12 @@ function stateFromAccountSnapshot(snapshot, user) {
     localBadges: Array.isArray(learningState.local_badges) ? learningState.local_badges.slice(-100) : [],
     examPlan: snapshot.engagementSummary?.exam_plan
       ? {
-          subject: snapshot.engagementSummary.exam_plan.subject,
-          examDate: snapshot.engagementSummary.exam_plan.exam_date,
-          dailyTarget: snapshot.engagementSummary.exam_plan.daily_target,
-          targetQuestions: snapshot.engagementSummary.exam_plan.target_questions,
-          topics: snapshot.engagementSummary.exam_plan.topics || []
-        }
+        subject: snapshot.engagementSummary.exam_plan.subject,
+        examDate: snapshot.engagementSummary.exam_plan.exam_date,
+        dailyTarget: snapshot.engagementSummary.exam_plan.daily_target,
+        targetQuestions: snapshot.engagementSummary.exam_plan.target_questions,
+        topics: snapshot.engagementSummary.exam_plan.topics || []
+      }
       : null
   };
   return cloudState;
@@ -1430,6 +1450,49 @@ function dashboardPage() {
   const topicProgressPercent = progress ? Math.round((progress.completedCount / Math.max(1, progress.topics.length)) * 100) : 0;
   const isPremium = hasActivePremiumMembership();
   return `
+    <section class="dashboard-system-intro" aria-label="Atlas Learn welcome">
+      <div class="dashboard-system-top"><span class="dashboard-system-mark">✦</span><span>ATLAS LEARN</span><span class="dashboard-system-status">LIVE</span></div>
+      <div class="dashboard-system-terminal">
+        <p class="dashboard-system-line"><span>&gt;</span><span data-system-line="0" data-text="Initializing Atlas Learn..."></span></p>
+        <p class="dashboard-system-line"><span>&gt;</span><span data-system-line="1" data-text="Preparing your learning space..."></span></p>
+        <p class="dashboard-system-line dashboard-system-success" data-system-line="2" data-text="✓ Your learning space is ready."></p>
+      </div>
+      <div class="dashboard-system-welcome">
+        <h2 data-system-welcome>Welcome to Atlas Learn.</h2>
+        <p data-system-tagline>We're ready to learn together. Your journey starts here.</p>
+      </div>
+      <div class="dashboard-system-mascot" aria-hidden="true">
+        <span class="mascot-orbit mascot-orbit-one"></span>
+        <span class="mascot-orbit mascot-orbit-two"></span>
+        <svg class="atlas-mascot-svg" viewBox="0 0 240 250" role="presentation">
+          <defs>
+            <linearGradient id="atlasBotShell" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9efff"/><stop offset=".35" stop-color="#559bdf"/><stop offset=".72" stop-color="#174d91"/><stop offset="1" stop-color="#09264f"/></linearGradient>
+            <linearGradient id="atlasBotFace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#071b37"/><stop offset="1" stop-color="#020a18"/></linearGradient>
+            <linearGradient id="atlasBotBody" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#347fc9"/><stop offset=".5" stop-color="#123d76"/><stop offset="1" stop-color="#071d3c"/></linearGradient>
+            <filter id="atlasBotGlow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          </defs>
+          <ellipse cx="120" cy="226" rx="67" ry="12" fill="#168bff" opacity=".2"/>
+          <path d="M74 165 Q120 143 166 165 L184 220 Q120 244 56 220Z" fill="url(#atlasBotBody)" stroke="#67baff" stroke-width="2"/>
+          <path d="M88 176 Q120 164 152 176 L159 211 Q120 226 81 211Z" fill="#071b36" stroke="#2d8ce2" stroke-width="1.5"/>
+          <path d="M103 190 Q120 183 137 190" fill="none" stroke="#43d5ff" stroke-width="3" stroke-linecap="round" filter="url(#atlasBotGlow)"/>
+          <circle cx="120" cy="198" r="4" fill="#9cecff"/>
+          <path d="M67 179 Q48 188 47 211 M173 179 Q192 188 193 211" fill="none" stroke="#4d9ee7" stroke-width="13" stroke-linecap="round"/>
+          <circle cx="47" cy="213" r="10" fill="#1a4d87" stroke="#75caff" stroke-width="2"/>
+          <circle cx="193" cy="213" r="10" fill="#1a4d87" stroke="#75caff" stroke-width="2"/>
+          <path d="M120 43 V27" stroke="#5bbaff" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="120" cy="21" r="8" fill="#2ecfff" stroke="#c2f6ff" stroke-width="2" filter="url(#atlasBotGlow)"/>
+          <rect x="49" y="42" width="142" height="126" rx="43" fill="url(#atlasBotShell)" stroke="#a7dcff" stroke-width="2.5"/>
+          <path d="M59 84 Q66 48 105 47" fill="none" stroke="#fff" stroke-width="5" opacity=".3" stroke-linecap="round"/>
+          <rect x="61" y="68" width="118" height="79" rx="30" fill="url(#atlasBotFace)" stroke="#2d83cf" stroke-width="2"/>
+          <path d="M82 106 Q95 90 108 106 M132 106 Q145 90 158 106" fill="none" stroke="#4bdcff" stroke-width="7" stroke-linecap="round" filter="url(#atlasBotGlow)"/>
+          <path d="M100 126 Q120 139 140 126" fill="none" stroke="#7eeaff" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="52" cy="105" r="9" fill="#174b87" stroke="#8fd7ff" stroke-width="2"/>
+          <circle cx="188" cy="105" r="9" fill="#174b87" stroke="#8fd7ff" stroke-width="2"/>
+          <path d="M76 155 Q120 169 164 155" fill="none" stroke="#8fd7ff" stroke-width="2" opacity=".65"/>
+        </svg>
+        <span class="mascot-spark mascot-spark-one">✦</span><span class="mascot-spark mascot-spark-two">·</span>
+      </div>
+    </section>
     <section class="hero-section" aria-label="Welcome">
       <div class="hero-copy">
         <div class="hero-label"><span>${icons.sparkle}</span> WELCOME TO ATLAS LEARN</div>
@@ -1491,26 +1554,26 @@ function dashboardPage() {
       <article class="section-card engagement-card weekly-summary-card" ${state.settings.automationWeekly === false ? 'hidden' : ''}>
         <div class="engagement-card-top"><span class="engagement-icon">▥</span><span class="eyebrow">THIS WEEK</span></div>
         ${weeklySummary.current.entries.length
-          ? `<h2>${weeklySummary.current.total} questions answered</h2><p>${weeklySummary.current.accuracy}% accuracy${weeklySummary.trend === null ? '' : ` · ${weeklySummary.trend >= 0 ? '+' : ''}${weeklySummary.trend} points vs last week`}</p><div class="weekly-subjects">${weeklySummary.best ? `<span>Strongest: <strong>${escapeHTML(weeklySummary.best.name)}</strong></span>` : ''}${weeklySummary.weakest && weeklySummary.weakest.category !== weeklySummary.best?.category ? `<span>Revisit: <strong>${escapeHTML(weeklySummary.weakest.name)}</strong></span>` : ''}</div>`
-          : '<h2>Your week starts with one quiz</h2><p>Weekly questions and accuracy will show here as you learn.</p>'}
+      ? `<h2>${weeklySummary.current.total} questions answered</h2><p>${weeklySummary.current.accuracy}% accuracy${weeklySummary.trend === null ? '' : ` · ${weeklySummary.trend >= 0 ? '+' : ''}${weeklySummary.trend} points vs last week`}</p><div class="weekly-subjects">${weeklySummary.best ? `<span>Strongest: <strong>${escapeHTML(weeklySummary.best.name)}</strong></span>` : ''}${weeklySummary.weakest && weeklySummary.weakest.category !== weeklySummary.best?.category ? `<span>Revisit: <strong>${escapeHTML(weeklySummary.weakest.name)}</strong></span>` : ''}</div>`
+      : '<h2>Your week starts with one quiz</h2><p>Weekly questions and accuracy will show here as you learn.</p>'}
       </article>
       <article class="section-card engagement-card recommendation-card" ${state.settings.automationRecommendation === false ? 'hidden' : ''}>
         <div class="engagement-card-top"><span class="engagement-icon">✧</span><span class="eyebrow">RECOMMENDED NEXT</span></div>
         ${recommendation ? `<h2>${escapeHTML(recommendation.title)}</h2><p>${escapeHTML(recommendationReason)}</p><button type="button" class="secondary-button" data-start-quiz="${recommendation.id}">Start this quiz ${icons.arrowRight}</button>`
-          : `<h2>Quizzes are coming soon</h2><p>${activeCurriculumCategory ? `There are no quizzes mapped to ${escapeHTML(AtlasCurriculum.getCategory(activeCurriculumCategory)?.name || 'this category')} yet.` : 'Choose a category in Settings to see relevant quizzes here.'}</p><button type="button" class="secondary-button" data-page="learn">Browse learning content ${icons.arrowRight}</button>`}
+      : `<h2>Quizzes are coming soon</h2><p>${activeCurriculumCategory ? `There are no quizzes mapped to ${escapeHTML(AtlasCurriculum.getCategory(activeCurriculumCategory)?.name || 'this category')} yet.` : 'Choose a category in Settings to see relevant quizzes here.'}</p><button type="button" class="secondary-button" data-page="learn">Browse learning content ${icons.arrowRight}</button>`}
       </article>
       <article class="section-card engagement-card exam-plan-card" ${state.settings.automationExam === false ? 'hidden' : ''}>
         <div class="engagement-card-top"><span class="engagement-icon">⌛</span><span class="eyebrow">EXAM PLAN</span></div>
         ${exam
-          ? `<h2>${exam.daysRemaining === 0 ? 'Exam day' : `${exam.daysRemaining} day${exam.daysRemaining === 1 ? '' : 's'} to go`}</h2><p>${escapeHTML(exam.subject)} · aim for ${exam.dailyTarget} questions each day.${exam.behind ? ` You’re ${exam.behind} questions behind plan; this pace includes a catch-up.` : ''}</p>`
-          : '<h2>Planning an exam?</h2><p>Add your subject and exam date to build a calm daily study plan.</p>'}
+      ? `<h2>${exam.daysRemaining === 0 ? 'Exam day' : `${exam.daysRemaining} day${exam.daysRemaining === 1 ? '' : 's'} to go`}</h2><p>${escapeHTML(exam.subject)} · aim for ${exam.dailyTarget} questions each day.${exam.behind ? ` You’re ${exam.behind} questions behind plan; this pace includes a catch-up.` : ''}</p>`
+      : '<h2>Planning an exam?</h2><p>Add your subject and exam date to build a calm daily study plan.</p>'}
         <button type="button" class="text-button" data-page="settings">${exam ? 'Update exam plan' : 'Create exam plan'} ${icons.arrowRight}</button>
       </article>
     </section>
     <section class="stat-grid dashboard-stat-grid" aria-label="Learning overview">
       ${statCard('play', 'brand', 'Quizzes attempted', state.stats.quizzes || '—', state.stats.quizzes ? `${state.history.length} score${state.history.length === 1 ? '' : 's'} recorded` : 'Your first quiz is ready')}
       ${statCard('target', 'brand', 'Average score', average === null ? '—' : `${average}%`, average === null ? 'Complete a quiz to get started' : `Across ${state.history.length} quizzes`)}
-      ${statCard('clock', 'success', 'Learning time', elapsedSeconds ? formatLearningDuration(elapsedSeconds) : '—', elapsedSeconds ? 'Time in completed sessions' : 'Tracked from your next quiz') }
+      ${statCard('clock', 'success', 'Learning time', elapsedSeconds ? formatLearningDuration(elapsedSeconds) : '—', elapsedSeconds ? 'Time in completed sessions' : 'Tracked from your next quiz')}
       ${statCard('chart', 'warning', 'Topics completed', state.topicCompletions.length || '—', state.topicCompletions.length ? 'Unique topics mastered' : 'Explore a topic to begin')}
     </section>
     <section class="dashboard-grid dashboard-main-grid">
@@ -1520,13 +1583,13 @@ function dashboardPage() {
           <button type="button" class="text-button" data-page="explore-subjects">View All ${icons.arrowRight}</button>
         </div>
         ${category ? curriculumSubjects.length
-          ? `<div class="curriculum-subject-list">${curriculumSubjects.map(subject => `<article class="curriculum-subject-card">
+      ? `<div class="curriculum-subject-list">${curriculumSubjects.map(subject => `<article class="curriculum-subject-card">
               <div class="curriculum-subject-heading"><span aria-hidden="true">${escapeHTML(subject.icon)}</span><div><h3>${escapeHTML(subject.name)}</h3><p>${escapeHTML(subject.description || 'Learning subject')}</p></div><span class="curriculum-topic-count">${subject.topics.length} topic${subject.topics.length === 1 ? '' : 's'}</span></div>
               ${subject.hierarchy ? `<p class="curriculum-context">${escapeHTML([subject.hierarchy.faculty, subject.hierarchy.programme, educationLabel(subject.hierarchy.yearId, AtlasEducation.grades), 'Semester ' + String(subject.hierarchy.semesterId || '').slice(-1)].filter(Boolean).join(' · '))}</p>` : ''}
               <ul class="curriculum-topic-list">${subject.topics.length ? subject.topics.map(topic => `<li>${escapeHTML(topic.name)}</li>`).join('') : '<li class="upcoming-topic">Topics coming soon</li>'}</ul>
             </article>`).join('')}</div>`
-          : `<div class="empty-state compact"><h3>Content is coming soon</h3><p>There are no subjects available for ${escapeHTML(category.name)} yet. Choose another category or check back later.</p><button type="button" class="secondary-button" data-page="settings">Change category</button></div>`
-          : `<div class="empty-state compact"><h3>Set your learning category</h3><p>Your Home page will show subjects and topics from the category you select.</p><button type="button" class="primary-button" data-page="settings">Choose category ${icons.arrowRight}</button></div>`}
+      : `<div class="empty-state compact"><h3>Content is coming soon</h3><p>There are no subjects available for ${escapeHTML(category.name)} yet. Choose another category or check back later.</p><button type="button" class="secondary-button" data-page="settings">Change category</button></div>`
+      : `<div class="empty-state compact"><h3>Set your learning category</h3><p>Your Home page will show subjects and topics from the category you select.</p><button type="button" class="primary-button" data-page="settings">Choose category ${icons.arrowRight}</button></div>`}
       </article>
       <article class="section-card dashboard-ai-card">
         <div class="ai-assistant-card">
@@ -1565,12 +1628,12 @@ function dashboardPage() {
         </div>
         <div class="progress-chart">
           ${['Quizzes', 'Topics', 'Streak'].map((label, index) => {
-            const value = index === 0 ? state.stats.quizzes : index === 1 ? state.topicCompletions.length : streak;
-            const max = Math.max(10, value * 1.5);
-            const pct = Math.min(100, Math.round((value / max) * 100));
-            const tone = index === 0 ? 'brand' : index === 1 ? 'smoke' : 'success';
-            return `<div class="progress-bar ${tone}" style="height:${pct}%"><span class="progress-bar-label">${label}</span></div>`;
-          }).join('')}
+        const value = index === 0 ? state.stats.quizzes : index === 1 ? state.topicCompletions.length : streak;
+        const max = Math.max(10, value * 1.5);
+        const pct = Math.min(100, Math.round((value / max) * 100));
+        const tone = index === 0 ? 'brand' : index === 1 ? 'smoke' : 'success';
+        return `<div class="progress-bar ${tone}" style="height:${pct}%"><span class="progress-bar-label">${label}</span></div>`;
+      }).join('')}
         </div>
       </article>
       <article class="section-card dashboard-topics-card">
@@ -1675,9 +1738,9 @@ function categoriesPage() {
   const visibleCategories = categories.filter(category => allowedQuizCategories.includes(category.id));
   return `${pageHeading('FIND YOUR NEXT FOCUS', 'Explore by category', 'Pick a topic, follow your curiosity, and learn at your own pace.')}
     <div class="category-grid">${visibleCategories.map(category => {
-      const count = quizzes.filter(quiz => quiz.category === category.id).length;
-      return `<article class="category-card" tabindex="0" role="button" data-open-category="${category.id}" aria-label="Explore ${category.name} quizzes">${quizMark(category.id)}<h3>${category.name}</h3><p>${category.description}</p><div class="category-card-footer"><span>${count} quizzes</span><span>Explore →</span></div></article>`;
-    }).join('') || `<div class="empty-state"><h3>${categoryId ? 'No quiz categories yet' : 'Choose a learning category'}</h3><p>${categoryId ? 'Quiz categories will appear here when relevant question sets are available.' : 'Choose a category in Settings to view relevant quiz categories.'}</p><button type="button" class="secondary-button" data-page="settings">Open Settings</button></div>`}</div>
+    const count = quizzes.filter(quiz => quiz.category === category.id).length;
+    return `<article class="category-card" tabindex="0" role="button" data-open-category="${category.id}" aria-label="Explore ${category.name} quizzes">${quizMark(category.id)}<h3>${category.name}</h3><p>${category.description}</p><div class="category-card-footer"><span>${count} quizzes</span><span>Explore →</span></div></article>`;
+  }).join('') || `<div class="empty-state"><h3>${categoryId ? 'No quiz categories yet' : 'Choose a learning category'}</h3><p>${categoryId ? 'Quiz categories will appear here when relevant question sets are available.' : 'Choose a category in Settings to view relevant quiz categories.'}</p><button type="button" class="secondary-button" data-page="settings">Open Settings</button></div>`}</div>
     <div class="demo-warning" style="margin-top:18px">Quizzes are available in demo mode. A connected learning catalog could add new courses and question sets.</div>`;
 }
 
@@ -2312,6 +2375,9 @@ function educationTopicCard(selected, topic) {
 }
 function educationSubjectPage(selected) {
   const preference = educationPreferences();
+  const textbook = educationTextbookSubject(selected);
+  if (textbook) return educationTextbookSubjectPage(selected, textbook);
+  return educationFallbackTextbookPage(selected);
   const topics = selected.topics.filter(topic => `${topic.name} ${topic.description}`.toLocaleLowerCase().includes(educationTopicSearchQuery.trim().toLocaleLowerCase()));
   const allQuestions = selected.topics.flatMap(topic => educationTopicQuestions(selected, topic));
   const overallProgress = AtlasSubjectLearning.topicProgress(allQuestions, state.questionStats);
@@ -2396,13 +2462,13 @@ function educationPage() {
     return `${pageHeading('YOUR LEARNING LIBRARY', 'Choose your education level', 'Start with a learning level, then browse the curriculum, grade, subjects and topics that fit.', '<div class="heading-actions"><button type="button" class="secondary-button" data-page="quiz-builder">Quiz studio</button><button type="button" class="secondary-button" data-page="settings">Learning preferences</button></div>')}
       <div class="education-level-grid">
         ${[
-          ['lower-primary', 'Lower Primary · Grades 1–3', 'Build confidence with foundational reading, number skills, and discovery.', '🎒'],
-          ['upper-primary', 'Upper Primary · Grades 4–6', 'Explore deeper concepts across core subjects and learning areas.', '📚'],
-          ['junior-secondary', 'Junior Secondary · Grades 7–9', 'Connect ideas across subjects and develop practical skills.', '🔬'],
-          ['senior-secondary', 'Senior Secondary · Grades 10–12', 'Choose a pathway and explore its subjects and topics.', '🎓'],
-          ['college-tvet', 'College / TVET / Diploma', 'Structured course collections are being prepared.', '🛠️'],
-          ['university', 'University · Years 1–4', 'Browse faculties, programmes, academic years, and units.', '🏛️']
-        ].map(([id, name, description, icon]) => `<button type="button" class="education-card" data-learning-stage="${id}"><span class="education-card-icon" aria-hidden="true">${icon}</span><span class="education-card-copy"><strong>${name}</strong><small>${description}</small></span><span class="education-card-arrow" aria-hidden="true">→</span></button>`).join('')}
+        ['lower-primary', 'Lower Primary · Grades 1–3', 'Build confidence with foundational reading, number skills, and discovery.', '🎒'],
+        ['upper-primary', 'Upper Primary · Grades 4–6', 'Explore deeper concepts across core subjects and learning areas.', '📚'],
+        ['junior-secondary', 'Junior Secondary · Grades 7–9', 'Connect ideas across subjects and develop practical skills.', '🔬'],
+        ['senior-secondary', 'Senior Secondary · Grades 10–12', 'Choose a pathway and explore its subjects and topics.', '🎓'],
+        ['college-tvet', 'College / TVET / Diploma', 'Structured course collections are being prepared.', '🛠️'],
+        ['university', 'University · Years 1–4', 'Browse faculties, programmes, academic years, and units.', '🏛️']
+      ].map(([id, name, description, icon]) => `<button type="button" class="education-card" data-learning-stage="${id}"><span class="education-card-icon" aria-hidden="true">${icon}</span><span class="education-card-copy"><strong>${name}</strong><small>${description}</small></span><span class="education-card-arrow" aria-hidden="true">→</span></button>`).join('')}
       </div>
       <details class="education-alternative-levels"><summary>Other learning paths</summary><div class="education-card-grid">
         <button type="button" class="education-card" data-learning-stage="pre-primary"><span class="education-card-icon" aria-hidden="true">🧸</span><span class="education-card-copy"><strong>Pre-primary · PP1–PP2</strong><small>Playful foundations in language, early maths, movement, and discovery.</small></span><span class="education-card-arrow" aria-hidden="true">→</span></button>
@@ -2490,6 +2556,14 @@ function educationPage() {
     return `${header('TOPIC', selected?.topics.find(item => item.id === preference.topicId)?.name || 'Learning topic', 'Explore this sample topic within the selected subject.', 'subject')}
       ${educationTopicPage(selected)}`;
   }
+  if (educationStage === 'catalogue-topic') {
+    const textbook = educationTextbookSubject(selected);
+    return textbook ? educationTextbookTopicPage(selected, textbook) : '<div class="empty-state"><h3>Textbook unavailable</h3><p>Return to the subject contents.</p></div>';
+  }
+  if (educationStage === 'notes') {
+    return educationNotesTopicPage(selected);
+  }
+
   educationStage = educationInitialStage();
   return educationPage();
 }
@@ -3558,12 +3632,12 @@ function finishQuiz(force = false) {
     ).length,
     quizAnswers: !quizSession.dailyChallenge && quizzes.some(quiz => quiz.id === activeQuiz.id)
       ? (() => {
-          const answers = Array.from({ length: activeQuiz.questions.length }, () => null);
-          quizSession.questions.forEach((question, index) => {
-            answers[question.originalIndex] = quizSession.answers[index]?.selected ?? null;
-          });
-          return answers;
-        })()
+        const answers = Array.from({ length: activeQuiz.questions.length }, () => null);
+        quizSession.questions.forEach((question, index) => {
+          answers[question.originalIndex] = quizSession.answers[index]?.selected ?? null;
+        });
+        return answers;
+      })()
       : undefined,
     verified: false
   };
@@ -3682,7 +3756,7 @@ function leaderboardPage() {
   let players = allPlayers.filter(player => leaderboardCategory === 'all' || player.category === leaderboardCategory || player.isYou);
   players.sort((left, right) => right[periodKey] - left[periodKey]);
   const userIndex = players.findIndex(player => player.isYou);
-  return `${pageHeading('A LITTLE FRIENDLY MOTIVATION', 'Leaderboard', 'Compare learning progress — no contact details are shown.', `<div class="leaderboard-tabs" role="tablist" aria-label="Leaderboard period">${[['weekly','This week'],['monthly','This month'],['global','All time']].map(([key,label]) => `<button type="button" role="tab" aria-selected="${leaderboardPeriod === key}" class="${leaderboardPeriod === key ? 'active' : ''}" data-leader-period="${key}">${label}</button>`).join('')}</div>`)}
+  return `${pageHeading('A LITTLE FRIENDLY MOTIVATION', 'Leaderboard', 'Compare learning progress — no contact details are shown.', `<div class="leaderboard-tabs" role="tablist" aria-label="Leaderboard period">${[['weekly', 'This week'], ['monthly', 'This month'], ['global', 'All time']].map(([key, label]) => `<button type="button" role="tab" aria-selected="${leaderboardPeriod === key}" class="${leaderboardPeriod === key ? 'active' : ''}" data-leader-period="${key}">${label}</button>`).join('')}</div>`)}
     <div class="filter-bar"><span style="color:var(--muted);font-size:.76rem">Topic:</span><select id="leaderboard-category" aria-label="Filter leaderboard by category" class="filter-chip"><option value="all">All categories</option>${categories.map(category => `<option value="${category.id}" ${leaderboardCategory === category.id ? 'selected' : ''}>${category.name}</option>`).join('')}</select></div>
     ${userIndex >= 0 ? `<div class="your-rank-note">You’re at <strong>#${userIndex + 1}</strong> on this ${leaderboardPeriod === 'global' ? 'all-time' : leaderboardPeriod} board with <strong>${players[userIndex][periodKey]} XP</strong>. Demo names and scores are sample data.</div>` : '<div class="your-rank-note">Complete your first quiz to see your personal score here. Sample entries are for demonstration only.</div>'}
     <section class="leaderboard-panel" aria-label="Leaderboard rankings"><div class="leaderboard-header"><span>RANK</span><span>LEARNER</span><span>XP</span><span>BADGES</span></div>
@@ -3792,7 +3866,7 @@ function analyticsPage() {
       <label><span>Education level</span><select data-analytics-filter="levelId"><option value="all">All levels</option>${levelOptions}</select></label>
       <label><span>Subject</span><select data-analytics-filter="subjectId"><option value="all">All subjects</option>${subjectOptions}</select></label>
       <label><span>Topic</span><select data-analytics-filter="topicId"><option value="all">All topics</option>${topicOptions}</select></label>
-      <label><span>Date range</span><select data-analytics-filter="range">${[['7','Last 7 days'],['30','Last 30 days'],['90','Last 90 days'],['all','All recorded activity']].map(([value,label]) => `<option value="${value}" ${filters.range === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+      <label><span>Date range</span><select data-analytics-filter="range">${[['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['all', 'All recorded activity']].map(([value, label]) => `<option value="${value}" ${filters.range === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
     </section>` : ''}
     <section class="analytics-main-grid">
       <article class="section-card analytics-trend-card"><div class="section-heading"><div><h2>Performance over time</h2><p>Average score by day · last seven days</p></div></div>
@@ -3870,16 +3944,16 @@ function settingsPage() {
         <div class="setting-row"><div><strong>Email notifications</strong><p>Prepared for a future release; no email is sent.</p></div><button class="switch" type="button" role="switch" aria-checked="${Boolean(state.settings.emailNotifications)}" aria-label="Email notifications" data-setting-toggle="emailNotifications"></button></div>
         <div class="engagement-toggle-list" aria-label="Personalize dashboard automations">
           ${[
-            ['automationContinue', 'Continue learning card'],
-            ['automationGoal', 'Daily goal card'],
-            ['automationStreak', 'Streak and freeze card'],
-            ['automationChallenge', 'Daily challenge card'],
-            ['automationReview', 'Smart review card'],
-            ['automationRecommendation', 'Quiz recommendations'],
-            ['automationWeekly', 'Weekly summary'],
-            ['automationExam', 'Exam planner card'],
-            ['automationBadges', 'Badge unlock messages', 'Show a friendly message when you earn a badge.']
-          ].map(([key, label, description]) => `<div class="setting-row"><div><strong>${label}</strong><p>${description || 'Show this learning helper on the Home dashboard.'}</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings[key] !== false}" aria-label="${label}" data-setting-toggle="${key}"></button></div>`).join('')}
+      ['automationContinue', 'Continue learning card'],
+      ['automationGoal', 'Daily goal card'],
+      ['automationStreak', 'Streak and freeze card'],
+      ['automationChallenge', 'Daily challenge card'],
+      ['automationReview', 'Smart review card'],
+      ['automationRecommendation', 'Quiz recommendations'],
+      ['automationWeekly', 'Weekly summary'],
+      ['automationExam', 'Exam planner card'],
+      ['automationBadges', 'Badge unlock messages', 'Show a friendly message when you earn a badge.']
+    ].map(([key, label, description]) => `<div class="setting-row"><div><strong>${label}</strong><p>${description || 'Show this learning helper on the Home dashboard.'}</p></div><button class="switch" type="button" role="switch" aria-checked="${state.settings[key] !== false}" aria-label="${label}" data-setting-toggle="${key}"></button></div>`).join('')}
         </div>
         <div class="settings-form-actions settings-save-bar"><span class="unsaved-message" role="status" hidden data-unsaved-message>Unsaved changes</span><button type="submit" class="primary-button">Save changes</button></div>
       </form>
@@ -3921,8 +3995,8 @@ function authPage() {
 const pageLabels = { home: 'Home', learn: 'Learn by level', 'explore-subjects': 'Explore Subjects', explore: 'Quizzes', search: 'Search', topic: 'Study topic', 'ai-chat': 'AI Tutor', analytics: 'My Progress', rewards: 'Achievements', certificates: 'Certificates', premium: 'Premium', settings: 'Settings', help: 'Help & Support', categories: 'Categories', 'quiz-builder': 'Quiz studio', plus: 'Atlas Plus', leaderboard: 'Leaderboard', profile: 'My profile', auth: 'Demo profile', quiz: 'Quiz session', verify: 'Certificate verification' };
 function navigate(page) {
   if (activePage === 'settings' && page !== 'settings' &&
-      document.querySelector('[data-settings-form].is-dirty') &&
-      !window.confirm('You have unsaved changes. Leave settings without saving?')) return;
+    document.querySelector('[data-settings-form].is-dirty') &&
+    !window.confirm('You have unsaved changes. Leave settings without saving?')) return;
   if (timerId && page !== 'quiz') window.clearInterval(timerId);
   if (page !== 'quiz' && typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
@@ -3988,6 +4062,40 @@ function welcomeIntroMarkup() {
     <button type="button" class="welcome-skip" data-welcome-skip aria-label="Skip welcome animation">Skip</button>
   </section>`;
 }
+function animateDashboardSystemIntro() {
+  const section = document.querySelector('.dashboard-system-intro');
+  if (!section || section.dataset.played === 'true') return;
+  section.dataset.played = 'true';
+  const reducedMotion = prefersReducedMotion();
+  const lines = [...section.querySelectorAll('[data-system-line]')];
+  const welcome = section.querySelector('[data-system-welcome]');
+  const tagline = section.querySelector('[data-system-tagline]');
+  const sleep = ms => new Promise(resolve => window.setTimeout(resolve, ms));
+
+  if (reducedMotion) {
+    lines.forEach(line => { line.textContent = line.dataset.text || ''; });
+    section.classList.add('system-intro-complete');
+    return;
+  }
+
+  (async () => {
+    for (const line of lines) {
+      const message = line.dataset.text || '';
+      line.textContent = '';
+      for (let i = 0; i < message.length; i += 1) {
+        if (!section.isConnected) return;
+        line.textContent += message[i];
+        await sleep(13);
+      }
+      await sleep(110);
+    }
+    if (!section.isConnected) return;
+    section.classList.add('system-intro-complete');
+    if (welcome) welcome.classList.add('is-visible');
+    if (tagline) tagline.classList.add('is-visible');
+  })();
+}
+
 function animateWelcomeIntro() {
   const element = document.querySelector('[data-welcome-intro]');
   if (!element) return;
@@ -4055,6 +4163,7 @@ function render() {
   const welcome = welcomeIntroMarkup();
   main.innerHTML = `${welcome}${content}`;
   if (welcome) animateWelcomeIntro();
+  if (activePage === 'home') animateDashboardSystemIntro();
   document.getElementById('globe-dots')?.insertAdjacentHTML('beforeend', globeDots());
   bindPageInteractions();
   if (activePage === 'learn' && ['subject', 'topic'].includes(educationStage)) {
@@ -4228,11 +4337,11 @@ function plusDashboardPage() {
     </section>
     <section class="plus-dashboard-grid"><div class="section-card"><div class="section-heading"><div><h2>Member challenges</h2><p>Complete eligible Atlas Plus quizzes to earn bonus XP.</p></div><span class="plus-section-mark">♛</span></div>
       <div class="plus-challenge-list">${challenges.map(challenge => {
-        const complete = challenge.progress >= challenge.target;
-        const claimed = state.stats.completedChallenges.includes(challenge.id);
-        const progress = Math.round(challenge.progress / challenge.target * 100);
-        return `<article class="plus-challenge-card ${complete ? 'complete' : ''}"><div class="plus-challenge-card-top"><span class="plus-challenge-icon">${complete ? '✓' : '✦'}</span><span class="plus-challenge-reward">${complete || claimed ? 'Reward earned' : `+${challenge.xp} XP`}</span></div><h3>${escapeHTML(challenge.title)}</h3><p>${escapeHTML(challenge.description)}</p><div class="plus-progress-track" role="progressbar" aria-label="${escapeHTML(challenge.title)}" aria-valuemin="0" aria-valuemax="${challenge.target}" aria-valuenow="${challenge.progress}"><span style="width:${progress}%"></span></div><div class="plus-progress-copy">${challenge.progress} / ${challenge.target} ${complete ? '· Completed from quiz activity' : 'completed'}</div></article>`;
-      }).join('')}</div>
+    const complete = challenge.progress >= challenge.target;
+    const claimed = state.stats.completedChallenges.includes(challenge.id);
+    const progress = Math.round(challenge.progress / challenge.target * 100);
+    return `<article class="plus-challenge-card ${complete ? 'complete' : ''}"><div class="plus-challenge-card-top"><span class="plus-challenge-icon">${complete ? '✓' : '✦'}</span><span class="plus-challenge-reward">${complete || claimed ? 'Reward earned' : `+${challenge.xp} XP`}</span></div><h3>${escapeHTML(challenge.title)}</h3><p>${escapeHTML(challenge.description)}</p><div class="plus-progress-track" role="progressbar" aria-label="${escapeHTML(challenge.title)}" aria-valuemin="0" aria-valuemax="${challenge.target}" aria-valuenow="${challenge.progress}"><span style="width:${progress}%"></span></div><div class="plus-progress-copy">${challenge.progress} / ${challenge.target} ${complete ? '· Completed from quiz activity' : 'completed'}</div></article>`;
+  }).join('')}</div>
     </div><div class="section-card"><div class="section-heading"><div><h2>Plus achievement collection</h2><p>${earnedPlusBadges.length} earned · Learn to unlock the rest.</p></div></div>
       <div class="plus-badge-list">${achievements().filter(item => item.premium).map(item => `<div class="plus-badge-row ${item.earned ? 'earned' : 'locked'}"><span>${item.earned ? item.icon : '🔒'}</span><div><strong>${escapeHTML(item.name)}</strong><small>${escapeHTML(item.description)}</small></div><b>${item.earned ? 'EARNED' : 'LOCKED'}</b></div>`).join('')}</div>
     </div></section>
@@ -4285,10 +4394,10 @@ function premiumPage() {
       <h3>${title}</h3><div class="membership-price">${price}<small>${cadence}</small></div>
       <ul class="membership-benefits">${benefits[plan].map(benefit => `<li><span aria-hidden="true">✓</span>${benefit}</li>`).join('')}</ul>
       ${plan === 'free'
-        ? currentPlan
-          ? '<button type="button" class="plan-select-button free-plan-button" data-free-plan>Switch to Free</button>'
-          : `<button type="button" class="plan-select-button free-plan-button" ${membershipReturnPage ? 'data-return-activity' : 'data-page="home"'}>Continue with Free</button>`
-        : `<button type="button" class="plan-select-button ${selectedPlan === plan ? 'selected' : ''}" data-select-plan="${plan}" aria-pressed="${selectedPlan === plan}" ${currentPlan === plan ? 'disabled' : ''}>${currentPlan === plan ? 'Current demo plan' : selectedPlan === plan ? 'Selected' : `Choose ${plan}`}</button>`}
+      ? currentPlan
+        ? '<button type="button" class="plan-select-button free-plan-button" data-free-plan>Switch to Free</button>'
+        : `<button type="button" class="plan-select-button free-plan-button" ${membershipReturnPage ? 'data-return-activity' : 'data-page="home"'}>Continue with Free</button>`
+      : `<button type="button" class="plan-select-button ${selectedPlan === plan ? 'selected' : ''}" data-select-plan="${plan}" aria-pressed="${selectedPlan === plan}" ${currentPlan === plan ? 'disabled' : ''}>${currentPlan === plan ? 'Current demo plan' : selectedPlan === plan ? 'Selected' : `Choose ${plan}`}</button>`}
     </article>`;
   return `${pageHeading('A LITTLE EXTRA ROOM TO GROW', 'Choose your learning level', 'Keep learning for free, or compare the practical tools included with Atlas Plus.')}
     <section class="premium-hero premium-hero-upgraded"><div class="premium-hero-copy"><div class="premium-brand-lockup"><span class="premium-crown" aria-hidden="true">♛</span><span>ATLAS <strong>PLUS</strong></span></div><h2>More room to grow.</h2><p>Build longer practice sessions, explore every available question format, and see more of your learning progress.</p><button type="button" class="primary-button premium-button" data-premium-cta>${currentPlan ? 'Manage demo membership' : 'Preview Premium · DEMO MODE'} ${icons.arrow}</button></div><div class="graduation-photo-frame"><img src="https://images.pexels.com/photos/7713351/pexels-photo-7713351.jpeg?auto=compress&amp;fit=crop&amp;w=900&amp;q=85" alt="Graduates raising their hands to toss mortarboards; an inset shows a hand holding a diploma beside a graduation cap." loading="lazy"><span class="photo-cherry-seal" aria-hidden="true">♛</span><span class="photo-caption">CELEBRATE EVERY MILESTONE</span></div></section>
@@ -4310,13 +4419,13 @@ function premiumPage() {
     ${membership.plan ? `<section class="membership-management ${membership.isExpired ? 'expired' : ''}"><div><span class="eyebrow">${membership.isExpired ? 'EXPIRED DEMO PLAN' : 'MEMBERSHIP MANAGEMENT'}</span><h2>Atlas Plus ${membership.plan === 'yearly' ? 'Yearly' : 'Monthly'} · ${membership.isExpired ? 'Expired' : 'Demo'}</h2><p>Started ${formatMembershipDate(membership.startedAt)} · Expires ${formatMembershipDate(membership.expiresAt)}${membership.isActive ? ' · Access ends on the expiry date unless renewed.' : ''}</p></div><div class="membership-management-actions">${membership.isActive ? '<button type="button" class="secondary-button" data-free-plan>Return to Free</button><button type="button" class="text-button" data-expire-demo>Test expired state</button>' : '<button type="button" class="primary-button premium-button" data-select-plan="' + membership.plan + '" aria-pressed="false">Renew demo plan ' + icons.arrow + '</button>'}</div></section>` : ''}
     <section class="certificate-panel"><div class="certificate-art" aria-hidden="true"><span>🎓</span><small>AWARDED</small></div><div class="certificate-copy"><div class="eyebrow">EARNED, NEVER BOUGHT</div><h2>Your learning deserves to be celebrated.</h2><p>Earn the <strong>Perfect Score</strong> achievement in a real quiz to unlock certificate eligibility. Membership can provide access to the printable design, but never grants the achievement.</p>
       ${!perfectQuiz
-        ? `<div class="certificate-locked">Complete a quiz with a perfect score to earn certificate eligibility.</div><button type="button" class="secondary-button certificate-download" disabled>Certificate locked until earned ${icons.lock}</button>`
-        : !hasActivePremiumMembership()
-          ? `<div class="certificate-earned">✓ Perfect Score earned in <strong>${escapeHTML(perfectQuiz.title)}</strong></div><div class="certificate-locked">Your achievement is earned. Premium unlocks a printable certificate preview.</div><button type="button" class="secondary-button certificate-download" data-membership-feature="premiumCertificate">See certificate benefits ${icons.arrow}</button>`
-          : !earnedCertificate
-            ? `<div class="certificate-earned">✓ Perfect Score earned in <strong>${escapeHTML(perfectQuiz.title)}</strong></div><button type="button" class="primary-button certificate-download" data-create-certificate="${escapeHTML(perfectQuiz.quizId)}">Create certificate preview ${icons.arrow}</button>`
-            : `<div class="certificate-earned">✓ Achievement verified · Certificate ID <strong>${escapeHTML(earnedCertificate.id)}</strong></div><div class="certificate-actions"><button type="button" class="secondary-button certificate-download" data-preview-certificate="${escapeHTML(earnedCertificate.id)}">Preview certificate</button><button type="button" class="primary-button certificate-download" data-print-certificate="${escapeHTML(earnedCertificate.id)}">Print / save as PDF ${icons.arrow}</button></div>`
-      }</div></section>
+      ? `<div class="certificate-locked">Complete a quiz with a perfect score to earn certificate eligibility.</div><button type="button" class="secondary-button certificate-download" disabled>Certificate locked until earned ${icons.lock}</button>`
+      : !hasActivePremiumMembership()
+        ? `<div class="certificate-earned">✓ Perfect Score earned in <strong>${escapeHTML(perfectQuiz.title)}</strong></div><div class="certificate-locked">Your achievement is earned. Premium unlocks a printable certificate preview.</div><button type="button" class="secondary-button certificate-download" data-membership-feature="premiumCertificate">See certificate benefits ${icons.arrow}</button>`
+        : !earnedCertificate
+          ? `<div class="certificate-earned">✓ Perfect Score earned in <strong>${escapeHTML(perfectQuiz.title)}</strong></div><button type="button" class="primary-button certificate-download" data-create-certificate="${escapeHTML(perfectQuiz.quizId)}">Create certificate preview ${icons.arrow}</button>`
+          : `<div class="certificate-earned">✓ Achievement verified · Certificate ID <strong>${escapeHTML(earnedCertificate.id)}</strong></div><div class="certificate-actions"><button type="button" class="secondary-button certificate-download" data-preview-certificate="${escapeHTML(earnedCertificate.id)}">Preview certificate</button><button type="button" class="primary-button certificate-download" data-print-certificate="${escapeHTML(earnedCertificate.id)}">Print / save as PDF ${icons.arrow}</button></div>`
+    }</div></section>
     ${previewCertificate && earnedPerfectQuiz() && hasActivePremiumMembership() ? `<section class="certificate-preview-section" aria-label="Certificate preview"><div class="certificate-preview-toolbar"><div><div class="eyebrow">CERTIFICATE PREVIEW</div><h2>Ready to celebrate?</h2></div><button type="button" class="text-button" data-close-certificate-preview>Close preview</button></div>${certificateMarkup(previewCertificate)}<div class="certificate-preview-footer"><span>Print this preview and choose <strong>Save as PDF</strong> in your browser’s print dialog.</span><button type="button" class="primary-button" data-print-certificate="${escapeHTML(previewCertificate.id)}">Print / save as PDF ${icons.arrow}</button></div></section>` : ''}
     <div class="future-note"><strong>Demo membership only.</strong> This experience does not process payments or create a real subscription. A production checkout requires a trusted payment provider and server-side membership verification.</div>`;
 }
@@ -4338,7 +4447,7 @@ function exploreSubjectsPage() {
     activeSubjectId = '';
   }
   if (!category) {
-    return `${pageHeading('DISCOVER YOUR CURRICULUM', 'Explore subjects', 'Choose your learning category in Settings to see its subjects and topics.') }
+    return `${pageHeading('DISCOVER YOUR CURRICULUM', 'Explore subjects', 'Choose your learning category in Settings to see its subjects and topics.')}
       <div class="empty-state"><div class="empty-icon">📚</div><h3>Your curriculum starts with a category</h3><p>Once selected, this page will show subjects and topics for that category only.</p><button type="button" class="primary-button" data-page="settings">Choose category ${icons.arrowRight}</button></div>`;
   }
   const query = subjectSearchQuery.trim().toLocaleLowerCase();
@@ -4351,8 +4460,8 @@ function exploreSubjectsPage() {
       <div class="curriculum-subject-heading"><span aria-hidden="true">${escapeHTML(subject.icon)}</span><div><h2>${escapeHTML(subject.name)}</h2><p>${escapeHTML(subject.description || 'Learning subject')}</p></div><span class="curriculum-topic-count">${subject.topics.length} topic${subject.topics.length === 1 ? '' : 's'}</span></div>
       ${subject.hierarchy ? `<p class="curriculum-context">${escapeHTML([subject.hierarchy.faculty, subject.hierarchy.programme, educationLabel(subject.hierarchy.yearId, AtlasEducation.grades), 'Semester ' + String(subject.hierarchy.semesterId || '').slice(-1)].filter(Boolean).join(' · '))}</p>` : ''}
       ${subject.topics.length
-        ? `<ul class="curriculum-topic-list">${subject.topics.map(topic => `<li>${escapeHTML(topic.name)}<span class="under-review-label">Unverified</span></li>`).join('')}</ul>`
-        : '<p class="curriculum-empty-topics">Topics coming soon.</p>'}
+      ? `<ul class="curriculum-topic-list">${subject.topics.map(topic => `<li>${escapeHTML(topic.name)}<span class="under-review-label">Unverified</span></li>`).join('')}</ul>`
+      : '<p class="curriculum-empty-topics">Topics coming soon.</p>'}
       ${subject.catalogueSubjectId ? `<button type="button" class="secondary-button" data-open-subject="${escapeHTML(subject.catalogueSubjectId)}">Open available study materials ${icons.arrowRight}</button>` : ''}
     </article>`).join('') || `<div class="empty-state"><div class="empty-icon">🔎</div><h3>${query ? 'No matching subjects' : 'Content coming soon'}</h3><p>${query ? 'Try another search term.' : `No subject data is available for ${escapeHTML(category.name)} yet.`}</p></div>`}</div>`;
 }
@@ -4365,19 +4474,45 @@ function subjectLibraryPage() {
   }
   const references = AtlasLearningLibrary.referencesFor(subject);
   const query = subjectLibraryQuery.trim().toLocaleLowerCase();
-  const groups = (subject.specializations || []).map(specialization => ({
-    ...specialization,
-    courses: (specialization.courses || []).map(course => ({
+  const groups = (subject.specializations || []).map((area, areaIndex) => ({
+    ...area,
+    chapterOffset: (subject.specializations || []).slice(0, areaIndex).reduce((n, item) => n + (item.courses || []).length, 0),
+    courses: (area.courses || []).map((course, courseIndex) => ({
       ...course,
+      chapterNumber: (subject.specializations || []).slice(0, areaIndex).reduce((n, item) => n + (item.courses || []).length, 0) + courseIndex + 1,
       topics: (course.subtopics || []).filter(topic => !query || `${topic.name} ${topic.description} ${(topic.lessons || []).map(lesson => `${lesson.title} ${lesson.content}`).join(' ')}`.toLocaleLowerCase().includes(query))
     })).filter(course => course.topics.length)
-  })).filter(specialization => specialization.courses.length);
+  })).filter(area => area.courses.length);
+  const allCourses = (subject.specializations || []).flatMap(area => area.courses || []);
+  const totalTopics = allCourses.reduce((sum, course) => sum + (course.subtopics || []).length, 0);
+  const totalLessons = allCourses.reduce((sum, course) => sum + (course.subtopics || []).reduce((n, topic) => n + (topic.lessons || []).length, 0), 0);
   const bookmarked = SubjectCatalogue.isBookmarked(subject.id, 'subject');
-  return `${pageHeading('SUBJECT LIBRARY', subject.name, `${SubjectCatalogue.levelLabels[subject.level] || subject.level} · ${subject.description}`, '<button type="button" class="secondary-button" data-back-to-subjects>← All subjects</button>')}
-    <section class="library-subject-hero"><span class="library-subject-icon">${subject.icon || '✦'}</span><div><span class="eyebrow">STUDY MATERIALS</span><h2>${escapeHTML(subject.name)}</h2><p>Open a topic to read original Atlas Learn notes, review examples, consult references and practise what you learned.</p></div><button type="button" class="secondary-button" data-toggle-bookmark-subject>${bookmarked ? 'Unsave subject' : 'Save subject'} ${icons.book}</button></section>
-    <div class="library-subject-layout"><main><label class="search-box library-search" data-label="Search topics and lessons">${icons.search}<input id="subject-library-search" type="search" value="${escapeHTML(subjectLibraryQuery)}" placeholder="Search topics and lessons..." aria-label="Search topics and lessons"></label>
-      ${groups.length ? groups.map(specialization => `<section class="library-group"><div class="library-group-heading"><div><span class="eyebrow">LEARNING AREA</span><h2>${escapeHTML(specialization.name)}</h2><p>${escapeHTML(specialization.description)}</p></div></div>${specialization.courses.map(course => `<article class="library-course"><div><h3>${escapeHTML(course.name)}</h3><p>${escapeHTML(course.description)}</p></div><div class="library-topic-grid">${course.topics.map(topic => `<button type="button" class="library-topic-card" data-open-topic="${escapeHTML(topic.id)}" data-subject-id="${escapeHTML(subject.id)}"><span class="library-topic-mark">✦</span><span><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description)}</small><em>${topic.lessons?.length || 0} study note${topic.lessons?.length === 1 ? '' : 's'}${topic.practiceQuestions?.length ? ` · ${topic.practiceQuestions.length} practice question${topic.practiceQuestions.length === 1 ? '' : 's'}` : ' · Quiz questions coming soon'}</em></span><span aria-hidden="true">→</span></button>`).join('')}</div></article>`).join('')}</section>`).join('') : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No matching topics</h3><p>Try a different search term.</p></div>'}
-    </main><aside class="library-reference-rail"><div class="section-heading"><div><h2>References</h2><p>Verified source links for further study.</p></div></div>${references.map(reference => `<article class="library-reference-card"><span class="eyebrow">${escapeHTML(reference.publisher || 'SOURCE')}</span><strong>${escapeHTML(reference.title)}</strong><span>${escapeHTML(reference.author)}</span><small>${reference.year || 'Publication year not listed'}${reference.edition ? ` · ${escapeHTML(reference.edition)}` : ''}</small><a href="${escapeHTML(reference.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a></article>`).join('')}</aside></div>`;
+  return `${pageHeading('TEXTBOOK · TABLE OF CONTENTS', subject.name, `${SubjectCatalogue.levelLabels[subject.level] || subject.level} · ${subject.description}`, '<button type="button" class="secondary-button" data-back-to-subjects>← All subjects</button>')}
+    <section class="textbook-subject-hero">
+      <span class="structured-subject-icon">${subject.icon || '✦'}</span>
+      <div class="structured-subject-copy"><span class="eyebrow">DIGITAL TEXTBOOK</span><h2>${escapeHTML(subject.name)}</h2><p>Choose a chapter, then open a section to read its notes, key ideas and available practice.</p>
+        <div class="structured-subject-stats"><span><strong>${allCourses.length}</strong> chapters</span><span><strong>${totalTopics}</strong> sections</span><span><strong>${totalLessons}</strong> notes</span></div>
+      </div>
+      <button type="button" class="secondary-button" data-toggle-bookmark-subject>${bookmarked ? 'Unsave subject' : 'Save subject'} ${icons.book}</button>
+    </section>
+    <div class="textbook-layout">
+      <main class="textbook-main">
+        <div class="textbook-toc-heading"><div><span class="eyebrow">CONTENTS</span><h2>Table of contents</h2><p>Chapters are grouped by learning area. Sections open their dedicated study page.</p></div><span class="textbook-total">${allCourses.length} chapters</span></div>
+        <label class="search-box library-search" data-label="Search textbook contents">${icons.search}<input id="subject-library-search" type="search" value="${escapeHTML(subjectLibraryQuery)}" placeholder="Search chapters and sections..." aria-label="Search chapters and sections"></label>
+        ${groups.length ? groups.map((area, areaIndex) => `<section class="textbook-part">
+          <header class="textbook-part-heading"><span class="textbook-part-number">PART ${String(areaIndex + 1).padStart(2, '0')}</span><div><h3>${escapeHTML(area.name)}</h3><p>${escapeHTML(area.description || '')}</p></div></header>
+          <div class="textbook-chapter-list">${area.courses.map(course => `<details class="textbook-chapter" ${course.chapterNumber === 1 ? 'open' : ''}>
+            <summary><span class="textbook-chapter-number">${String(course.chapterNumber).padStart(2, '0')}</span><span class="textbook-chapter-copy"><strong>Chapter ${course.chapterNumber}: ${escapeHTML(course.name)}</strong><small>${escapeHTML(course.description || '')}</small></span><span class="textbook-chapter-count">${course.subtopics?.length || 0} sections</span><span class="textbook-chevron" aria-hidden="true">⌄</span></summary>
+            <div class="textbook-section-list">${course.topics.map((topic, topicIndex) => `<button type="button" class="textbook-section-row" data-open-topic="${escapeHTML(topic.id)}" data-subject-id="${escapeHTML(subject.id)}">
+              <span class="textbook-section-number">${course.chapterNumber}.${topicIndex + 1}</span><span class="textbook-section-copy"><strong>${escapeHTML(topic.name)}</strong><small>${escapeHTML(topic.description || '')}</small><em>${topic.lessons?.length || 0} note${topic.lessons?.length === 1 ? '' : 's'}${topic.practiceQuestions?.length ? ` · ${topic.practiceQuestions.length} practice questions` : ''}${AtlasTextbook.hasFullLesson(topic.id) ? '<i class="textbook-full-badge">Full lesson</i>' : ''}${AtlasTextbook.topicProgressPercent(topic.id) ? `<i class="textbook-progress-badge">${AtlasTextbook.topicProgressPercent(topic.id)}% done</i>` : ''}</em></span><span class="textbook-section-open" aria-hidden="true">Read →</span>
+            </button>`).join('')}</div>
+          </details>`).join('')}</div>
+        </section>`).join('') : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No matching sections</h3><p>Try another search term.</p></div>'}
+      </main>
+      <aside class="textbook-reference-rail"><div class="section-heading"><div><h2>Further reading</h2><p>Additional source material for this subject.</p></div></div>
+        ${references.length ? references.map(reference => `<article class="library-reference-card"><span class="eyebrow">${escapeHTML(reference.publisher || 'SOURCE')}</span><strong>${escapeHTML(reference.title)}</strong><span>${escapeHTML(reference.author)}</span><small>${reference.year || 'Publication year not listed'}${reference.edition ? ` · ${escapeHTML(reference.edition)}` : ''}</small><a href="${escapeHTML(reference.url)}" target="_blank" rel="noopener noreferrer">Open reference ↗</a></article>`).join('') : '<p class="structured-reference-empty">References will appear here when available for this subject.</p>'}
+      </aside>
+    </div>`;
 }
 
 function searchPage() {
@@ -4413,10 +4548,22 @@ function topicPage() {
   const visibleLessons = query ? lessons.filter(lesson => `${lesson.title} ${lesson.content}`.toLocaleLowerCase().includes(query)) : lessons;
   const bookmarked = SubjectCatalogue.isBookmarked(topic.id, 'topic');
   const headingActions = `<div class="heading-actions"><button class="secondary-button" data-toggle-bookmark-topic>${bookmarked ? 'Unsave' : 'Save'} topic ${icons.book}</button><button class="secondary-button" data-ask-atlas-topic>Ask Atlas AI about this topic ${icons.chat}</button></div>`;
+  if (window.AtlasTextbook) {
+    activeLessonId = '';
+    return AtlasTextbook.render(subject, topic, { materials, bookmarked });
+  }
   if (activeLessonId) {
     const lesson = SubjectCatalogue.getLesson(activeLessonId);
     if (lesson) return `${pageHeading('STUDY NOTE', lesson.title, `${escapeHTML(subject.name)} · ${escapeHTML(topic.name)}`, '<button type="button" class="secondary-button" data-back-to-topic>← Back to topic</button>')}
-      <article class="study-note-page"><div class="study-note-meta"><span class="eyebrow">ORIGINAL ATLAS LEARN NOTE</span><span>${topic.verified !== false ? 'Catalogue content' : 'Draft content'}</span></div><h2>${escapeHTML(lesson.title)}</h2><div class="study-note-body"><p>${escapeHTML(lesson.content)}</p></div><section class="study-note-next"><h3>Keep studying</h3><p>Return to the topic for its objectives, key terms, references and revision questions.</p><button type="button" class="primary-button" data-back-to-topic>Back to ${escapeHTML(topic.name)} ${icons.arrow}</button></section></article>`;
+      <article class="study-note-page textbook-reading-page">
+        <div class="study-note-meta"><span class="eyebrow">TEXTBOOK STUDY NOTE</span><span>${topic.verified !== false && lesson.verified !== false ? 'Catalogue content' : 'Draft content'}</span></div>
+        <div class="textbook-reading-heading"><span class="textbook-reading-kicker">${escapeHTML(topic.name)}</span><h2>${escapeHTML(lesson.title)}</h2><p>${escapeHTML(topic.description || '')}</p></div>
+        <div class="textbook-reading-content">
+          <section class="textbook-note-section"><span class="textbook-note-label">01 · CORE EXPLANATION</span><h3>Understanding the concept</h3><p>${escapeHTML(lesson.content)}</p></section>
+          <section class="textbook-note-section textbook-note-check"><span class="textbook-note-label">02 · STUDY CHECK</span><h3>Review as you read</h3><p>Identify the main idea in this note. Write down any unfamiliar term, then explain the concept in your own words.</p></section>
+        </div>
+        <section class="study-note-next"><h3>Continue learning</h3><p>Return to the section to review its other notes, key terms, references and available practice questions.</p><button type="button" class="primary-button" data-back-to-topic>Back to ${escapeHTML(topic.name)} ${icons.arrow}</button></section>
+      </article>`;
   }
   return `${pageHeading('EXPLORE TOPIC', topic.name, `${escapeHTML(subject.name)} · ${escapeHTML(SubjectCatalogue.levelLabels[subject.level] || subject.level)}`, headingActions)}
     <label class="search-box" data-label="Search study notes">${icons.search}<input id="topic-search" type="search" value="${escapeHTML(topicSearchQuery)}" placeholder="Search study notes..." aria-label="Search study notes"></label>
@@ -5033,6 +5180,51 @@ function bindPageInteractions() {
   document.querySelectorAll('[data-education-subject]').forEach(card => card.addEventListener('click', () => openEducationSubject(card.dataset.educationSubject)));
   document.querySelectorAll('[data-recent-subject]').forEach(card => card.addEventListener('click', () => openRecentEducationSubject(card.dataset.recentSubject)));
   document.querySelectorAll('[data-education-topic]').forEach(card => card.addEventListener('click', () => openEducationTopic(card.dataset.educationTopic)));
+  document.querySelectorAll('[data-education-catalogue-topic]').forEach(button => button.addEventListener('click', () => {
+    const topic = SubjectCatalogue.getTopic(button.dataset.educationCatalogueTopic);
+    if (!topic) { showToast('This textbook section is unavailable.', 'warning'); return; }
+    educationCatalogueTopicId = topic.id;
+    educationStage = 'catalogue-topic';
+    render();
+    window.scrollTo?.({ top: 0 });
+  }));
+  document.querySelectorAll('[data-education-notes]').forEach(button => button.addEventListener('click', () => {
+    educationNotesTopicId = button.dataset.educationNotes;
+    educationStage = 'notes';
+    render();
+    window.scrollTo?.({ top: 0 });
+  }));
+  document.querySelectorAll('[data-textbook-check]').forEach(button => button.addEventListener('click', () => {
+    const question = button.closest('[data-textbook-question]');
+    const feedback = question?.querySelector('[data-textbook-feedback]');
+    const selectedAnswer = question?.querySelector('input[type="radio"]:checked');
+    if (!question || !feedback) return;
+    if (!selectedAnswer) {
+      feedback.textContent = 'Choose an answer first, then check it.';
+      feedback.hidden = false;
+      feedback.dataset.result = 'pending';
+      return;
+    }
+    const correct = selectedAnswer.value === question.dataset.correctAnswer;
+    feedback.textContent = correct
+      ? 'Correct! ' + (question.dataset.answerExplanation || '')
+      : 'Not quite. Review the worked answer below and try another question.';
+    feedback.hidden = false;
+    feedback.dataset.result = correct ? 'correct' : 'incorrect';
+  }));
+  document.querySelectorAll('[data-back-to-education-textbook]').forEach(button => button.addEventListener('click', () => {
+    educationCatalogueTopicId = '';
+    educationNotesTopicId = '';
+    educationStage = 'subject';
+    render();
+  }));
+  document.querySelectorAll('[data-toggle-textbook-bookmark]').forEach(button => button.addEventListener('click', () => {
+    const textbook = SubjectCatalogue.getSubject(button.dataset.toggleTextbookBookmark);
+    if (!textbook) return;
+    const saved = SubjectCatalogue.toggleBookmark(textbook.id, 'subject', textbook.name);
+    showToast(saved ? 'Textbook saved.' : 'Textbook removed from saved items.', 'success');
+    render();
+  }));
   document.querySelectorAll('[data-education-grade-tab]').forEach(button => button.addEventListener('click', () => switchEducationGrade(button.dataset.educationGradeTab)));
   document.querySelectorAll('[data-topic-sublevel]').forEach(button => button.addEventListener('click', () => {
     selectedTopicDifficulty = button.dataset.topicSublevel;
@@ -5512,6 +5704,9 @@ function bindPageInteractions() {
   }));
   document.querySelectorAll('[data-back-to-subjects]').forEach(button => button.addEventListener('click', () => {
     activeSubjectId = ''; activeTopicId = ''; activeSubtopicId = ''; activeLessonId = ''; subjectLibraryQuery = ''; navigate('explore-subjects');
+  }));
+  document.querySelectorAll('[data-tb-back]').forEach(button => button.addEventListener('click', () => {
+    activeTopicId = ''; activeSubtopicId = ''; activeLessonId = ''; topicSearchQuery = ''; navigate('explore-subjects');
   }));
   document.querySelectorAll('[data-back-to-topic]').forEach(button => button.addEventListener('click', () => {
     activeLessonId = ''; topicSearchQuery = ''; render();
