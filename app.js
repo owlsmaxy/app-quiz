@@ -130,7 +130,7 @@ const defaultState = {
   profile: {
     name: 'Alex Morgan', email: '', avatar: 'AM', signedIn: true, membership: null, membershipStartedAt: '', membershipExpiresAt: '',
     education: {
-      countryId: 'KE', countryName: 'Kenya', curriculumId: '', levelId: '', gradeId: '',
+      countryId: 'KE', countryName: 'Kenya', categoryId: '', curriculumId: '', levelId: '', gradeId: '',
       preferredSubjectIds: [], recentSubjectIds: [], pathwayId: '', combinationId: '',
       facultyId: '', programmeId: '', academicYearId: '', semesterId: '', subjectId: '', topicId: ''
     }
@@ -213,6 +213,7 @@ function loadState(sourceKey = storageKey) {
       .some(item => item.id === education.curriculumId) ? education.curriculumId : '';
     education.gradeId = AtlasEducation.getGrades(education.levelId, education.curriculumId)
       .some(item => item.id === education.gradeId) ? education.gradeId : '';
+    education.categoryId = AtlasCurriculum.categoryForEducation(education)?.id || '';
     education.pathwayId = AtlasEducation.pathways.some(item => item.id === education.pathwayId) ? education.pathwayId : '';
     const pathway = AtlasEducation.getById(AtlasEducation.pathways, education.pathwayId);
     education.combinationId = pathway?.combinations.some(item => item.id === education.combinationId) ? education.combinationId : '';
@@ -1311,9 +1312,11 @@ function historyMarkup(limit = 4) {
     return `<div class="history-entry"><span class="history-medal">${category?.emoji || '✦'}</span><div class="history-copy"><strong>${escapeHTML(entry.title)}</strong><span>${formatDate(entry.date)} · ${resultLabel}</span></div><span class="history-score">${awaitingVerification ? '—' : `+${entry.xp} XP`}</span></div>`;
   }).join('');
 }
-function weeklyEngagementSummary() {
+function weeklyEngagementSummary(categoryIds = null) {
   const signedIn = Boolean(cloudSession?.user && cloudSyncReady);
-  const records = state.history.filter(item => !signedIn || item.verified);
+  const records = state.history.filter(item =>
+    (!signedIn || item.verified) && (!categoryIds || categoryIds.includes(item.category))
+  );
   const thisWeek = AtlasStreaks.weekKey(todayKey());
   const lastWeek = AtlasStreaks.shiftDay(thisWeek, -7);
   const nextWeek = AtlasStreaks.shiftDay(thisWeek, 7);
@@ -1376,12 +1379,19 @@ function examPlanProgress() {
 function dashboardPage() {
   const firstName = escapeHTML(state.profile.name.split(/\s+/)[0] || 'Learner');
   const signedIn = Boolean(cloudSession?.user && cloudSyncReady);
+  const activeCurriculumCategory = educationPreferences().categoryId;
+  const categoryQuizIds = activeCurriculumCategory
+    ? AtlasCurriculum.getQuizCategoryIds(activeCurriculumCategory, quizzes.map(quiz => quiz.category))
+    : [];
+  const categoryQuizzes = activeCurriculumCategory
+    ? quizzes.filter(quiz => categoryQuizIds.includes(quiz.category))
+    : [];
   const recommendationResult = AtlasRecommendations.recommendQuiz(
-    quizzes,
+    categoryQuizzes,
     signedIn ? state.verifiedQuestionStats : state.questionStatsLocal,
     trustedQuizHistory()
   );
-  const recommendation = recommendationResult?.quiz || quizzes.find(quiz => !quiz.premium) || quizzes[0];
+  const recommendation = recommendationResult?.quiz || categoryQuizzes.find(quiz => !quiz.premium) || categoryQuizzes[0];
   const recommendationReason = recommendationResult?.reason || 'Choose a subject and take one short quiz to get started.';
   const completedThisWeek = completedInCurrentWeek();
   const earnedAchievements = achievements().filter(item => item.earned);
@@ -1399,7 +1409,7 @@ function dashboardPage() {
   const goal = dailyGoalProgress();
   const challengeDone = dailyChallengeCompleted();
   const reviewDue = dueReviewQuestions().length;
-  const weeklySummary = weeklyEngagementSummary();
+  const weeklySummary = weeklyEngagementSummary(categoryQuizzes.map(quiz => quiz.category));
   const exam = examPlanProgress();
   const streakOverview = signedIn
     ? (state.engagementSummary || {})
@@ -1411,23 +1421,12 @@ function dashboardPage() {
   const freezeUsed = signedIn
     ? Boolean(state.engagementSummary?.freeze_used_this_week)
     : state.streakFreezeWeeks.includes(AtlasStreaks.weekKey(todayKey()));
-  const continueQuiz = state.history.find(entry => quizzes.some(quiz => quiz.id === entry.quizId))?.quizId || recommendation.id;
-  const allSubjects = SubjectCatalogue.allSubjects();
-  const topSubjects = allSubjects.slice(0, 8);
-  const topTopics = [];
-  for (const subject of allSubjects.slice(0, 4)) {
-    for (const spec of subject.specializations || []) {
-      for (const course of spec.courses || []) {
-        for (const topic of course.subtopics || []) {
-          topTopics.push({ ...topic, subjectName: subject.name, subjectIcon: subject.icon });
-          if (topTopics.length >= 6) break;
-        }
-        if (topTopics.length >= 6) break;
-      }
-      if (topTopics.length >= 6) break;
-    }
-    if (topTopics.length >= 6) break;
-  }
+  const continueHistory = state.history.find(entry =>
+    categoryQuizzes.some(quiz => quiz.id === entry.quizId)
+  );
+  const continueQuiz = continueHistory?.quizId;
+  const category = AtlasCurriculum.getCategory(educationPreferences().categoryId);
+  const curriculumSubjects = category ? AtlasCurriculum.getSubjects(category.id) : [];
   const topicProgressPercent = progress ? Math.round((progress.completedCount / Math.max(1, progress.topics.length)) * 100) : 0;
   const isPremium = hasActivePremiumMembership();
   return `
@@ -1461,9 +1460,9 @@ function dashboardPage() {
     <section class="engagement-dashboard-grid" aria-label="Your learning plan">
       <article class="section-card engagement-card continue-card" ${state.settings.automationContinue === false ? 'hidden' : ''}>
         <div class="engagement-card-top"><span class="engagement-icon">↗</span><span class="eyebrow">PICK UP YOUR LEARNING</span></div>
-        <h2>${state.history.length ? 'Continue where you left off' : 'Start your first quiz'}</h2>
-        <p>${state.history.length ? `Your recent stop was ${escapeHTML(state.history[0].title)}. Come back for a quick refresher.` : 'A short quiz is a friendly way to get your learning journey underway.'}</p>
-        <button type="button" class="primary-button" ${state.history.length ? `data-start-quiz="${continueQuiz}"` : 'data-page="learn"'}>${state.history.length ? 'Continue learning' : 'Choose your first quiz'} ${icons.arrowRight}</button>
+        <h2>${continueHistory ? 'Continue where you left off' : 'Start your first quiz'}</h2>
+        <p>${continueHistory ? `Your recent stop was ${escapeHTML(continueHistory.title)}. Come back for a quick refresher.` : 'A short quiz is a friendly way to get your learning journey underway.'}</p>
+        <button type="button" class="primary-button" ${continueQuiz ? `data-start-quiz="${continueQuiz}"` : 'data-page="learn"'}>${continueQuiz ? 'Continue learning' : 'Choose your first quiz'} ${icons.arrowRight}</button>
       </article>
       <article class="section-card engagement-card daily-goal-card" ${state.settings.automationGoal === false ? 'hidden' : ''}>
         <div class="engagement-card-top"><span class="engagement-icon">◎</span><span class="eyebrow">TODAY’S GOAL</span></div>
@@ -1497,8 +1496,8 @@ function dashboardPage() {
       </article>
       <article class="section-card engagement-card recommendation-card" ${state.settings.automationRecommendation === false ? 'hidden' : ''}>
         <div class="engagement-card-top"><span class="engagement-icon">✧</span><span class="eyebrow">RECOMMENDED NEXT</span></div>
-        <h2>${escapeHTML(recommendation.title)}</h2><p>${escapeHTML(recommendationReason)}</p>
-        <button type="button" class="secondary-button" data-start-quiz="${recommendation.id}">Start this quiz ${icons.arrowRight}</button>
+        ${recommendation ? `<h2>${escapeHTML(recommendation.title)}</h2><p>${escapeHTML(recommendationReason)}</p><button type="button" class="secondary-button" data-start-quiz="${recommendation.id}">Start this quiz ${icons.arrowRight}</button>`
+          : `<h2>Quizzes are coming soon</h2><p>${activeCurriculumCategory ? `There are no quizzes mapped to ${escapeHTML(AtlasCurriculum.getCategory(activeCurriculumCategory)?.name || 'this category')} yet.` : 'Choose a category in Settings to see relevant quizzes here.'}</p><button type="button" class="secondary-button" data-page="learn">Browse learning content ${icons.arrowRight}</button>`}
       </article>
       <article class="section-card engagement-card exam-plan-card" ${state.settings.automationExam === false ? 'hidden' : ''}>
         <div class="engagement-card-top"><span class="engagement-icon">⌛</span><span class="eyebrow">EXAM PLAN</span></div>
@@ -1517,12 +1516,17 @@ function dashboardPage() {
     <section class="dashboard-grid dashboard-main-grid">
       <article class="section-card dashboard-subjects-card" style="grid-column: 1 / -1;">
         <div class="section-heading">
-          <div><h2>Explore Subjects</h2><p>Browse the global catalogue across every education level.</p></div>
+          <div><h2>${category ? `${escapeHTML(category.name)} subjects` : 'Choose your learning category'}</h2><p>${category ? 'Subjects and available topics for your selected learning category.' : 'Choose your level in Settings to see the subjects and topics for your curriculum.'}</p></div>
           <button type="button" class="text-button" data-page="explore-subjects">View All ${icons.arrowRight}</button>
         </div>
-        <div class="subjects-grid">
-          ${topSubjects.map(subject => subjectCardMarkup(subject)).join('')}
-        </div>
+        ${category ? curriculumSubjects.length
+          ? `<div class="curriculum-subject-list">${curriculumSubjects.map(subject => `<article class="curriculum-subject-card">
+              <div class="curriculum-subject-heading"><span aria-hidden="true">${escapeHTML(subject.icon)}</span><div><h3>${escapeHTML(subject.name)}</h3><p>${escapeHTML(subject.description || 'Learning subject')}</p></div><span class="curriculum-topic-count">${subject.topics.length} topic${subject.topics.length === 1 ? '' : 's'}</span></div>
+              ${subject.hierarchy ? `<p class="curriculum-context">${escapeHTML([subject.hierarchy.faculty, subject.hierarchy.programme, educationLabel(subject.hierarchy.yearId, AtlasEducation.grades), 'Semester ' + String(subject.hierarchy.semesterId || '').slice(-1)].filter(Boolean).join(' · '))}</p>` : ''}
+              <ul class="curriculum-topic-list">${subject.topics.length ? subject.topics.map(topic => `<li>${escapeHTML(topic.name)}</li>`).join('') : '<li class="upcoming-topic">Topics coming soon</li>'}</ul>
+            </article>`).join('')}</div>`
+          : `<div class="empty-state compact"><h3>Content is coming soon</h3><p>There are no subjects available for ${escapeHTML(category.name)} yet. Choose another category or check back later.</p><button type="button" class="secondary-button" data-page="settings">Change category</button></div>`
+          : `<div class="empty-state compact"><h3>Set your learning category</h3><p>Your Home page will show subjects and topics from the category you select.</p><button type="button" class="primary-button" data-page="settings">Choose category ${icons.arrowRight}</button></div>`}
       </article>
       <article class="section-card dashboard-ai-card">
         <div class="ai-assistant-card">
@@ -1571,12 +1575,10 @@ function dashboardPage() {
       </article>
       <article class="section-card dashboard-topics-card">
         <div class="section-heading">
-          <div><h2>Popular Topics</h2><p>Trending topics across the catalogue.</p></div>
-          <button type="button" class="text-button" data-page="search">View All ${icons.arrowRight}</button>
+          <div><h2>Topics in your category</h2><p>${category ? 'Your selected curriculum, organized by subject above.' : 'Select a learning category to see its topics here.'}</p></div>
+          <button type="button" class="text-button" data-page="explore-subjects">Explore Subjects ${icons.arrowRight}</button>
         </div>
-        <div class="topics-grid">
-          ${topTopics.map((topic, index) => topicCardMarkup(topic, index + 1)).join('')}
-        </div>
+        ${category ? `<div class="curriculum-topic-overview">${curriculumSubjects.flatMap(subject => subject.topics.map(topic => `<span><strong>${escapeHTML(subject.name)}:</strong> ${escapeHTML(topic.name)}</span>`)).join('') || '<p>Topics will appear here when content is available.</p>'}</div>` : '<p class="empty-state compact">Choose a category in Settings to browse its topics.</p>'}
       </article>
     </section>
     ${certificates.length ? `<section class="dashboard-certificate-card"><div class="dashboard-certificate-icon" aria-hidden="true">🎓</div><div><div class="eyebrow">PERFECT SCORE ACHIEVEMENT</div><h2>Your learning milestone is certificate-eligible</h2><p>${certificates.length} perfect-score quiz${certificates.length === 1 ? '' : 'zes'} recorded. Certificates are issued by Atlas Learn and are not official accreditation.</p></div><button type="button" class="${isPremium ? 'primary-button' : 'secondary-button'}" ${isPremium ? 'data-page="premium"' : 'data-membership-feature="premiumCertificate"'}>${isPremium ? 'Open certificates' : 'Explore certificate benefits'} ${icons.arrowRight}</button></section>` : ''}
@@ -1647,24 +1649,35 @@ function quizCard(quiz) {
     ${isLocked ? `<div class="quiz-lock-preview"><span>${icons.lock} PREMIUM QUIZ</span><p>${escapeHTML(quiz.description)}</p><button type="button" class="lock-note" data-membership-feature="premiumQuiz">See Premium benefits ${icons.arrow}</button></div>` : `<button type="button" class="primary-button" data-start-quiz="${quiz.id}">Start quiz ${icons.arrow}</button>`}</article>`;
 }
 function explorePage() {
+  const categoryId = educationPreferences().categoryId;
+  const allowedQuizCategories = categoryId
+    ? AtlasCurriculum.getQuizCategoryIds(categoryId, quizzes.map(quiz => quiz.category))
+    : [];
   const filtered = quizzes.filter(quiz => {
-    const categoryMatch = selectedCategory === 'all' || quiz.category === selectedCategory;
+    const categoryMatch = categoryId && allowedQuizCategories.includes(quiz.category) &&
+      (selectedCategory === 'all' || quiz.category === selectedCategory);
     const searchMatch = `${quiz.title} ${quiz.description} ${categoryFor(quiz.category)?.name || ''}`.toLowerCase().includes(searchQuery.toLowerCase());
     return categoryMatch && searchMatch;
   });
-  return `${pageHeading('KEEP YOUR CURIOSITY CLOSE', 'Explore quizzes', 'Short, thoughtful sessions to grow your knowledge.', '<div class="heading-actions"><button type="button" class="primary-button" data-start-quick10>Quick 10</button><button type="button" class="secondary-button" data-start-endless>Endless practice</button><button type="button" class="secondary-button" data-page="quiz-builder">Build a custom quiz</button><button type="button" class="secondary-button" data-page="categories">Browse categories</button></div>')}
+  const selectedCategoryName = AtlasCurriculum.getCategory(categoryId)?.name;
+  return `${pageHeading('KEEP YOUR CURIOSITY CLOSE', 'Explore quizzes', categoryId ? `Quizzes available for ${escapeHTML(selectedCategoryName)}.` : 'Choose your learning category in Settings to see relevant quizzes.', '<div class="heading-actions"><button type="button" class="primary-button" data-start-quick10>Quick 10</button><button type="button" class="secondary-button" data-start-endless>Endless practice</button><button type="button" class="secondary-button" data-page="quiz-builder">Build a custom quiz</button><button type="button" class="secondary-button" data-page="categories">Browse categories</button></div>')}
     <div class="filter-bar"><label class="search-box" data-label="Search quizzes">${icons.search}<input id="quiz-search" type="search" value="${escapeHTML(searchQuery)}" placeholder="Search quizzes..." aria-label="Search quizzes"></label>
-      <button class="filter-chip ${selectedCategory === 'all' ? 'active' : ''}" data-category-filter="all">All topics</button>
-      ${categories.map(category => `<button class="filter-chip ${selectedCategory === category.id ? 'active' : ''}" data-category-filter="${category.id}">${category.emoji} ${category.name}</button>`).join('')}
+      ${allowedQuizCategories.length ? `<button class="filter-chip ${selectedCategory === 'all' ? 'active' : ''}" data-category-filter="all">All available</button>
+      ${categories.filter(category => allowedQuizCategories.includes(category.id)).map(category => `<button class="filter-chip ${selectedCategory === category.id ? 'active' : ''}" data-category-filter="${category.id}">${category.emoji} ${category.name}</button>`).join('')}` : ''}
     </div>
-    ${filtered.length ? `<div class="quiz-grid">${filtered.map(quizCard).join('')}</div>` : '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No quizzes found</h3><p>Try a different search or topic.</p><button class="text-button" data-clear-search>Clear filters</button></div>'}`;
+    ${filtered.length ? `<div class="quiz-grid">${filtered.map(quizCard).join('')}</div>` : `<div class="empty-state"><div class="empty-icon">🔎</div><h3>${categoryId ? 'No quizzes available yet' : 'Choose a learning category'}</h3><p>${categoryId ? 'There are no quizzes in this category yet, or your search did not match. Browse subjects or try another search.' : 'Set your category in Settings so quiz browsing can stay relevant to your studies.'}</p>${categoryId && searchQuery ? '<button class="text-button" data-clear-search>Clear filters</button>' : '<button class="secondary-button" data-page="settings">Open Settings</button>'}</div>`}`;
 }
 function categoriesPage() {
+  const categoryId = educationPreferences().categoryId;
+  const allowedQuizCategories = categoryId
+    ? AtlasCurriculum.getQuizCategoryIds(categoryId, quizzes.map(quiz => quiz.category))
+    : [];
+  const visibleCategories = categories.filter(category => allowedQuizCategories.includes(category.id));
   return `${pageHeading('FIND YOUR NEXT FOCUS', 'Explore by category', 'Pick a topic, follow your curiosity, and learn at your own pace.')}
-    <div class="category-grid">${categories.map(category => {
+    <div class="category-grid">${visibleCategories.map(category => {
       const count = quizzes.filter(quiz => quiz.category === category.id).length;
       return `<article class="category-card" tabindex="0" role="button" data-open-category="${category.id}" aria-label="Explore ${category.name} quizzes">${quizMark(category.id)}<h3>${category.name}</h3><p>${category.description}</p><div class="category-card-footer"><span>${count} quizzes</span><span>Explore →</span></div></article>`;
-    }).join('')}</div>
+    }).join('') || `<div class="empty-state"><h3>${categoryId ? 'No quiz categories yet' : 'Choose a learning category'}</h3><p>${categoryId ? 'Quiz categories will appear here when relevant question sets are available.' : 'Choose a category in Settings to view relevant quiz categories.'}</p><button type="button" class="secondary-button" data-page="settings">Open Settings</button></div>`}</div>
     <div class="demo-warning" style="margin-top:18px">Quizzes are available in demo mode. A connected learning catalog could add new courses and question sets.</div>`;
 }
 
@@ -1684,6 +1697,7 @@ function saveEducationPreferences(changes, message = '') {
 }
 function educationInitialStage() {
   const preference = educationPreferences();
+  if (preference.categoryId === 'college-tvet') return 'coming-soon';
   if (!preference.levelId) return 'levels';
   if (!preference.curriculumId) return 'curricula';
   if (preference.levelId === 'university') {
@@ -1699,6 +1713,13 @@ function educationInitialStage() {
     const selectedGrade = AtlasEducation.getById(AtlasEducation.grades, preference.gradeId);
     if (preference.topicId) return 'topic';
     if (preference.subjectId) return 'subject';
+    if (preference.categoryId === 'junior-secondary-cbc') return selectedGrade ? 'subjects' : 'grades';
+    if (preference.categoryId === 'senior-secondary-cbc') {
+      if (preference.combinationId && selectedGrade) return 'subjects';
+      if (preference.combinationId) return 'senior-grades';
+      if (preference.pathwayId) return 'combinations';
+      return 'secondary-structure';
+    }
     if (preference.curriculumId === '844-kenya') return preference.gradeId ? 'subjects' : 'grades';
     if (preference.combinationId && selectedGrade) return 'subjects';
     if (preference.combinationId) return 'senior-grades';
@@ -2255,6 +2276,11 @@ function switchEducationGrade(gradeId) {
   const nextSubject = candidates.find(item => item.name === current.name);
   if (!saveEducationPreferences({
     gradeId,
+    categoryId: AtlasCurriculum.categoryForEducation({
+      levelId: preference.levelId,
+      curriculumId: preference.curriculumId,
+      gradeId
+    })?.id || preference.categoryId,
     academicYearId: preference.levelId === 'university' ? gradeId : preference.academicYearId,
     semesterId: '',
     subjectId: nextSubject?.id || '',
@@ -2386,8 +2412,8 @@ function educationPage() {
       ${educationContentNotice()}`;
   }
   if (educationStage === 'coming-soon') {
-    return `${header('COMING SOON', 'College / TVET / Diploma', 'We are preparing structured courses and topics for college, TVET, and diploma learners.', 'levels')}
-      <section class="education-coming-state"><strong>We’re building this learning path carefully.</strong><p>For now, explore the available primary, secondary, or university sample content. Your learning progress remains saved.</p><button type="button" class="primary-button" data-education-back="levels">Choose another level</button></section>`;
+    return `${header('COMING SOON', 'College / TVET', 'The current workspace does not yet include a verified College or TVET curriculum catalog.', 'levels')}
+      <section class="education-coming-state"><strong>We’re building this learning path carefully.</strong><p>Choose another category in Settings when you are ready. No unrelated course content is shown as a substitute.</p><button type="button" class="primary-button" data-page="settings">Choose a category in Settings</button></section>`;
   }
   if (educationStage === 'curricula') {
     const options = AtlasEducation.getCurricula(preference.levelId);
@@ -2397,9 +2423,11 @@ function educationPage() {
   if (educationStage === 'secondary-structure') {
     const juniorGrades = AtlasEducation.getGrades('secondary', 'cbc-kenya').filter(item => item.stage === 'Junior School');
     const seniorPathways = AtlasEducation.pathways;
+    const showJunior = preference.categoryId !== 'senior-secondary-cbc';
+    const showSenior = preference.categoryId !== 'junior-secondary-cbc';
     return `${header('CBC PATHWAY', 'Choose a learning stage', 'Junior School is organised by grade. Senior School sample content is grouped by pathway and subject combination.', 'curricula')}
-      <section class="education-section"><h2>Junior School</h2><div class="education-card-grid">${juniorGrades.map(item => educationCard(item.id, item.name, 'Junior School · sample subjects and topics', '🧭', 'data-education-grade')).join('')}</div></section>
-      <section class="education-section"><h2>Senior School pathways</h2><div class="education-card-grid">${seniorPathways.map(item => educationCard(item.id, item.name, item.description, '🛤️', 'data-education-pathway')).join('')}</div></section>
+      ${showJunior ? `<section class="education-section"><h2>Junior School</h2><div class="education-card-grid">${juniorGrades.map(item => educationCard(item.id, item.name, 'Junior School · sample subjects and topics', '🧭', 'data-education-grade')).join('')}</div></section>` : ''}
+      ${showSenior ? `<section class="education-section"><h2>Senior School pathways</h2><div class="education-card-grid">${seniorPathways.map(item => educationCard(item.id, item.name, item.description, '🛤️', 'data-education-pathway')).join('')}</div></section>` : ''}
       ${educationContentNotice()}`;
   }
   if (educationStage === 'senior-pathways') {
@@ -2415,7 +2443,10 @@ function educationPage() {
       <div class="education-card-grid">${AtlasEducation.getGrades('secondary', 'cbc-kenya').filter(item => item.stage === 'Senior School').map(item => educationCard(item.id, item.name, 'Senior School · sample pathway and combination subjects', '🎓', 'data-education-grade')).join('')}</div>${educationContentNotice()}`;
   }
   if (educationStage === 'grades') {
-    const grades = AtlasEducation.getGrades(preference.levelId, preference.curriculumId);
+    const category = AtlasCurriculum.getCategory(preference.categoryId) || AtlasCurriculum.categoryForEducation(preference);
+    const grades = category
+      ? AtlasCurriculum.getGrades(category.id)
+      : AtlasEducation.getGrades(preference.levelId, preference.curriculumId);
     return `${header('CHOOSE YOUR GRADE', `${level?.name || 'Education'} grades`, 'Select a grade to see only the subjects available in this sample catalog.', 'curricula')}
       <div class="education-card-grid">${grades.map(item => educationCard(item.id, item.name, item.stage, '📘', 'data-education-grade')).join('')}</div>
       ${educationContentNotice()}`;
@@ -2468,7 +2499,7 @@ function selectEducationLevel(id) {
   educationSearchQuery = '';
   educationTopicSearchQuery = '';
   saveEducationPreferences({
-    levelId: id, curriculumId: '', gradeId: '', preferredSubjectIds: [],
+    categoryId: '', levelId: id, curriculumId: '', gradeId: '', preferredSubjectIds: [],
     pathwayId: '', combinationId: '', facultyId: '', programmeId: '',
     academicYearId: '', semesterId: '', subjectId: '', topicId: ''
   });
@@ -2477,16 +2508,17 @@ function selectEducationLevel(id) {
 }
 function selectLearningStage(stageId) {
   const stages = {
-    'lower-primary': { levelId: 'primary', curriculumId: 'cbc-kenya', gradeId: 'primary-grade-1', stage: 'subjects' },
-    'upper-primary': { levelId: 'primary', curriculumId: 'cbc-kenya', gradeId: 'primary-grade-4', stage: 'subjects' },
-    'junior-secondary': { levelId: 'secondary', curriculumId: 'cbc-kenya', gradeId: 'cbc-grade-7', stage: 'subjects' },
-    'senior-secondary': { levelId: 'secondary', curriculumId: 'cbc-kenya', gradeId: '', stage: 'senior-pathways' },
-    'university': { levelId: 'university', curriculumId: 'university-studies', gradeId: '', stage: 'faculties' },
-    'pre-primary': { levelId: 'pre-primary', curriculumId: 'cbc-kenya', gradeId: 'pp1', stage: 'subjects' },
-    '844-secondary': { levelId: 'secondary', curriculumId: '844-kenya', gradeId: '', stage: 'grades' }
+    'lower-primary': { categoryId: 'primary-cbc', levelId: 'primary', curriculumId: 'cbc-kenya', gradeId: 'primary-grade-1', stage: 'subjects' },
+    'upper-primary': { categoryId: 'primary-cbc', levelId: 'primary', curriculumId: 'cbc-kenya', gradeId: 'primary-grade-4', stage: 'subjects' },
+    'junior-secondary': { categoryId: 'junior-secondary-cbc', levelId: 'secondary', curriculumId: 'cbc-kenya', gradeId: 'cbc-grade-7', stage: 'subjects' },
+    'senior-secondary': { categoryId: 'senior-secondary-cbc', levelId: 'secondary', curriculumId: 'cbc-kenya', gradeId: '', stage: 'senior-pathways' },
+    'university': { categoryId: 'university', levelId: 'university', curriculumId: 'university-studies', gradeId: '', stage: 'faculties' },
+    'pre-primary': { categoryId: 'pre-primary-cbc', levelId: 'pre-primary', curriculumId: 'cbc-kenya', gradeId: 'pp1', stage: 'subjects' },
+    '844-secondary': { categoryId: 'secondary-844', levelId: 'secondary', curriculumId: '844-kenya', gradeId: '', stage: 'grades' }
   };
   if (stageId === 'college-tvet') {
     if (!saveEducationPreferences({
+      categoryId: 'college-tvet',
       levelId: '',
       curriculumId: '',
       gradeId: '',
@@ -2509,6 +2541,7 @@ function selectLearningStage(stageId) {
   if (!saveEducationPreferences({
     countryId: 'KE',
     countryName: 'Kenya',
+    categoryId: selection.categoryId,
     levelId: selection.levelId,
     curriculumId: selection.curriculumId,
     gradeId: selection.gradeId,
@@ -2529,11 +2562,12 @@ function selectLearningStage(stageId) {
 }
 function selectEducationCurriculum(id) {
   if (!AtlasEducation.getCurricula(educationPreferences().levelId).some(item => item.id === id)) return;
+  const levelId = educationPreferences().levelId;
+  const categoryId = AtlasCurriculum.categoryForEducation({ levelId, curriculumId: id })?.id || '';
   saveEducationPreferences({
-    curriculumId: id, gradeId: '', pathwayId: '', combinationId: '', facultyId: '',
+    categoryId, curriculumId: id, gradeId: '', pathwayId: '', combinationId: '', facultyId: '',
     programmeId: '', academicYearId: '', semesterId: '', subjectId: '', topicId: '', preferredSubjectIds: []
   });
-  const levelId = educationPreferences().levelId;
   educationStage = levelId === 'secondary' ? (id === 'cbc-kenya' ? 'secondary-structure' : 'grades') : levelId === 'university' ? 'faculties' : 'grades';
   render();
 }
@@ -2547,6 +2581,11 @@ function selectEducationGrade(id) {
     : AtlasEducation.getSubjectsForGrade(id, combination?.subjectIds || []).map(item => item.id);
   saveEducationPreferences({
     gradeId: id, academicYearId: yearId, semesterId: '', subjectId: '', topicId: '',
+    categoryId: AtlasCurriculum.categoryForEducation({
+      levelId: preference.levelId,
+      curriculumId: preference.curriculumId,
+      gradeId: id
+    })?.id || preference.categoryId, academicYearId: yearId, semesterId: '', subjectId: '', topicId: '',
     preferredSubjectIds: preference.preferredSubjectIds.filter(subjectId => availableSubjects.includes(subjectId))
   });
   educationSearchQuery = '';
@@ -2680,10 +2719,10 @@ function educationPreferenceSelect(name, label, options, current, required = fal
 }
 function educationPreferenceForm() {
   const preference = educationSettingsDraft || state.profile.education;
+  const category = AtlasCurriculum.getCategory(preference.categoryId) || AtlasCurriculum.categoryForEducation(preference);
   const level = AtlasEducation.getById(AtlasEducation.levels, preference.levelId);
-  const curricula = preference.levelId ? AtlasEducation.getCurricula(preference.levelId) : AtlasEducation.curricula;
-  let grades = preference.levelId && preference.curriculumId ? AtlasEducation.getGrades(preference.levelId, preference.curriculumId) : [];
-  const pathways = preference.levelId === 'secondary' && preference.curriculumId === 'cbc-kenya' ? AtlasEducation.pathways : [];
+  let grades = category ? AtlasCurriculum.getGrades(category.id) : [];
+  const pathways = category?.id === 'senior-secondary-cbc' ? AtlasEducation.pathways : [];
   const selectedPathway = AtlasEducation.getById(pathways, preference.pathwayId);
   if (selectedPathway && preference.combinationId) grades = grades.filter(item => item.stage === 'Senior School');
   const faculty = AtlasEducation.university.find(item => item.id === preference.facultyId);
@@ -2711,16 +2750,16 @@ function educationPreferenceForm() {
       ${educationPreferenceSelect('country', 'Country', countryOptions, selectedCountry, true)}
       ${selectedCountry === 'OTHER' ? `<div class="field"><label for="education-country-name">Country name</label><input id="education-country-name" name="countryName" value="${escapeHTML(preference.countryName === 'Kenya' ? '' : preference.countryName)}" maxlength="80" placeholder="Enter country name" required></div>` : ''}
       ${selectedCountry === 'OTHER' ? '<p class="education-country-note">The current sample catalog covers Kenya. Your country choice is saved for future curriculum catalogs.</p>' : ''}
-      ${educationPreferenceSelect('level', 'Education level', [{ id: '', name: 'Select a level' }, ...AtlasEducation.levels.map(item => ({ id: item.id, name: item.name }))], preference.levelId, true)}
-      ${educationPreferenceSelect('curriculum', 'Curriculum', [{ id: '', name: 'Select a curriculum' }, ...curricula], preference.curriculumId, true)}
+      ${educationPreferenceSelect('level', 'Learning category', [{ id: '', name: 'Select a category' }, ...AtlasCurriculum.categories], preference.categoryId, true)}
+      ${category?.curriculumId ? `<div class="field curriculum-selected-label"><span class="field-label">Curriculum</span><span class="setting-value">${escapeHTML(AtlasEducation.getById(AtlasEducation.curricula, category.curriculumId)?.name || 'University studies')}</span></div>` : ''}
       ${level?.id === 'university' ? educationPreferenceSelect('faculty', 'Faculty or school', [{ id: '', name: 'Select a faculty' }, ...AtlasEducation.faculties], preference.facultyId) : ''}
       ${level?.id === 'university' && preference.facultyId ? educationPreferenceSelect('programme', 'Academic programme', [{ id: '', name: 'Select a programme' }, ...programmes], preference.programmeId) : ''}
       ${level?.id === 'university' && programme ? educationPreferenceSelect('grade', 'Academic year', [{ id: '', name: 'Select an academic year' }, ...years], preference.gradeId) : ''}
-      ${level && level.id !== 'university' && preference.curriculumId ? educationPreferenceSelect('grade', 'Grade or year', [{ id: '', name: 'Select a grade or year' }, ...grades], preference.gradeId) : ''}
+      ${level && level.id !== 'university' && category?.curriculumId ? educationPreferenceSelect('grade', 'Grade or year', [{ id: '', name: 'Select a grade or year' }, ...grades], preference.gradeId) : ''}
       ${pathways.length ? educationPreferenceSelect('pathway', 'Senior School pathway', [{ id: '', name: 'Select a pathway' }, ...pathways], preference.pathwayId) : ''}
       ${selectedPathway ? educationPreferenceSelect('combination', 'Subject combination', [{ id: '', name: 'Select a combination' }, ...selectedPathway.combinations], preference.combinationId) : ''}
       ${preference.levelId === 'university' && programme && preference.academicYearId ? educationPreferenceSelect('semester', 'Semester', [{ id: '', name: 'Select a semester' }, ...[...new Set(programme.units.filter(item => item.academicYearId === preference.academicYearId).map(item => item.semesterId))].map(id => ({ id, name: `Semester ${id.slice(-1)}` }))], preference.semesterId) : ''}
-      <fieldset class="education-subject-preferences"><legend>Preferred subjects</legend><p>Select one or more from the sample catalog.</p>
+      <fieldset class="education-subject-preferences"><legend>Preferred subjects</legend><p>Select one or more from the current sample catalog. These examples are not yet verified against official curriculum designs.</p>
         ${uniqueSubjects.length >= 6 ? `<label class="education-search" data-label="Filter preferred subjects">${icons.search}<input type="search" aria-label="Filter preferred subjects" data-preferred-subject-filter data-options="${escapeHTML(JSON.stringify(uniqueSubjects.map(item => ({ id: item.id, name: item.name }))))}"></label>` : ''}
         <div class="education-preferred-subjects">${uniqueSubjects.length ? uniqueSubjects.map(item => `<label data-preferred-subject-option="${escapeHTML(item.id)}"><input type="checkbox" name="preferredSubjectIds" value="${escapeHTML(item.id)}" ${selectedSubjects.has(item.id) ? 'checked' : ''}><span>${escapeHTML(item.name)}</span></label>`).join('') : '<span>Choose an education level, curriculum and grade or academic programme first.</span>'}</div>
         ${uniqueSubjects.length >= 6 ? '<span class="combobox-empty" hidden data-preferred-subject-empty>No subjects match.</span>' : ''}
@@ -3023,7 +3062,7 @@ function startQuiz(quizId) {
   };
   navigate('quiz');
 }
-function practiceQuestionPool() {
+function practiceQuestionPool(categoryId = '') {
   const legacyQuestions = quizzes.filter(quiz => !quiz.premium).flatMap(quiz =>
     quiz.questions.map((question, index) => ({
       id: `legacy:${quiz.id}:${index}`,
@@ -3038,7 +3077,16 @@ function practiceQuestionPool() {
       explanation: question.explanation
     }))
   );
-  return [...AtlasQuestionBank.questions, ...state.customQuestions, ...legacyQuestions];
+  const questions = [...AtlasQuestionBank.questions, ...state.customQuestions, ...legacyQuestions];
+  if (!categoryId) return [];
+  const category = AtlasCurriculum.getCategory(categoryId);
+  if (!category) return [];
+  const allowedQuizCategories = new Set(AtlasCurriculum.getQuizCategoryIds(categoryId, quizzes.map(quiz => quiz.category)));
+  const gradeIds = new Set(category.gradeIds);
+  return questions.filter(question =>
+    category.curriculumId && question.curriculumId === category.curriculumId && gradeIds.has(question.gradeId) ||
+    allowedQuizCategories.has(question.subjectId)
+  );
 }
 function startBankPractice(questions, title, {
   unlimited = false, loopState = null, loopPool = questions, metadata = null,
@@ -3090,18 +3138,22 @@ function startBankPractice(questions, title, {
   navigate('quiz');
 }
 function startQuickTen() {
-  const questions = AtlasQuizEngine.quickTen(practiceQuestionPool());
+  const questions = AtlasQuizEngine.quickTen(practiceQuestionPool(educationPreferences().categoryId));
   if (questions.length < 10) {
-    showToast('Quick 10 needs at least ten questions. Try a subject quiz instead.', 'warning');
+    showToast(educationPreferences().categoryId
+      ? 'Quick 10 needs at least ten questions in your selected category. Try a subject quiz instead.'
+      : 'Choose your learning category in Settings before starting a quiz.', 'warning');
     return;
   }
   startBankPractice(questions, 'Quick 10');
 }
 function startEndlessPractice() {
-  const pool = practiceQuestionPool();
+  const pool = practiceQuestionPool(educationPreferences().categoryId);
   const first = AtlasQuizEngine.nextEndlessQuestion(pool, state.questionStats);
   if (!first.question) {
-    showToast('No practice questions are available yet.', 'warning');
+    showToast(educationPreferences().categoryId
+      ? 'No practice questions are available in your selected category yet.'
+      : 'Choose your learning category in Settings before starting a quiz.', 'warning');
     return;
   }
   startBankPractice([first.question], 'Endless practice', {
@@ -4279,22 +4331,30 @@ function subjectCard(subject, discipline) {
 }
 
 function exploreSubjectsPage() {
-  if (activeSubjectId) return subjectLibraryPage();
-  const catalogue = SubjectCatalogue.allDisciplines();
+  const category = AtlasCurriculum.getCategory(educationPreferences().categoryId);
+  if (activeSubjectId) {
+    const activeSubject = SubjectCatalogue.getSubject(activeSubjectId);
+    if (activeSubject && category?.catalogueLevels.includes(activeSubject.level)) return subjectLibraryPage();
+    activeSubjectId = '';
+  }
+  if (!category) {
+    return `${pageHeading('DISCOVER YOUR CURRICULUM', 'Explore subjects', 'Choose your learning category in Settings to see its subjects and topics.') }
+      <div class="empty-state"><div class="empty-icon">📚</div><h3>Your curriculum starts with a category</h3><p>Once selected, this page will show subjects and topics for that category only.</p><button type="button" class="primary-button" data-page="settings">Choose category ${icons.arrowRight}</button></div>`;
+  }
   const query = subjectSearchQuery.trim().toLocaleLowerCase();
-  const filtered = catalogue.filter(discipline => subjectCatalogueLevel === 'all' || discipline.level === subjectCatalogueLevel).filter(discipline => {
-    if (!query) return true;
-    return `${discipline.name} ${discipline.description} ${(discipline.subjects || []).map(subject => `${subject.name} ${subject.description}`).join(' ')}`.toLocaleLowerCase().includes(query);
-  });
-  return `${pageHeading('DISCOVER EVERY SUBJECT', 'Explore subjects', 'Browse the global catalogue across every education level, from PP1 to postgraduate and independent study.', '<div class="heading-actions"><button type="button" class="secondary-button" data-page="search">Universal search</button></div>')}
+  const subjects = AtlasCurriculum.getSubjects(category.id).filter(subject =>
+    !query || `${subject.name} ${subject.description} ${subject.topics.map(topic => `${topic.name} ${topic.description}`).join(' ')}`.toLocaleLowerCase().includes(query)
+  );
+  return `${pageHeading('DISCOVER YOUR CURRICULUM', 'Explore subjects', `Subjects and topics for ${escapeHTML(category.name)}. Existing source material is unverified and should be checked against official curriculum documents.`, '<div class="heading-actions"><button type="button" class="secondary-button" data-page="learn">Start Learning</button></div>')}
     <label class="search-box" data-label="Search subjects">${icons.search}<input id="subject-search" type="search" value="${escapeHTML(subjectSearchQuery)}" placeholder="Search subjects and disciplines..." aria-label="Search subjects"></label>
-    <div class="filter-bar"><button class="filter-chip ${subjectCatalogueLevel === 'all' ? 'active' : ''}" data-level-filter="all">All levels</button>${SubjectCatalogue.defaultLevelOrder.map(levelId => `<button class="filter-chip ${subjectCatalogueLevel === levelId ? 'active' : ''}" data-level-filter="${escapeHTML(levelId)}">${SubjectCatalogue.levelIcon[levelId] || '✦'} ${SubjectCatalogue.levelLabels[levelId] || levelId}</button>`).join('')}</div>
-    <div class="discipline-grid">${filtered.map(discipline => {
-      const subjects = discipline.subjects || [];
-      const visibleSubjects = query ? subjects.filter(s => `${s.name} ${s.description} ${(s.specializations || []).map(sp => `${sp.name} ${sp.description}`).join(' ')}`.toLocaleLowerCase().includes(query)) : subjects;
-      return `<section class="discipline-section"><div class="discipline-header"><h2>${escapeHTML(discipline.name)}</h2><p>${escapeHTML(discipline.description)}</p></div><div class="subject-grid">${visibleSubjects.map(subject => subjectCard(subject, discipline)).join('')}${visibleSubjects.length === 0 ? '<div class="empty-state compact"><p>No subjects match your search.</p></div>' : ''}</div></section>`;
-    }).join('')}</div>
-    ${filtered.length === 0 ? '<div class="empty-state"><div class="empty-icon">🔎</div><h3>No disciplines found</h3><p>Try another search term.</p></div>' : ''}`;
+    <div class="curriculum-subject-list">${subjects.map(subject => `<article class="curriculum-subject-card">
+      <div class="curriculum-subject-heading"><span aria-hidden="true">${escapeHTML(subject.icon)}</span><div><h2>${escapeHTML(subject.name)}</h2><p>${escapeHTML(subject.description || 'Learning subject')}</p></div><span class="curriculum-topic-count">${subject.topics.length} topic${subject.topics.length === 1 ? '' : 's'}</span></div>
+      ${subject.hierarchy ? `<p class="curriculum-context">${escapeHTML([subject.hierarchy.faculty, subject.hierarchy.programme, educationLabel(subject.hierarchy.yearId, AtlasEducation.grades), 'Semester ' + String(subject.hierarchy.semesterId || '').slice(-1)].filter(Boolean).join(' · '))}</p>` : ''}
+      ${subject.topics.length
+        ? `<ul class="curriculum-topic-list">${subject.topics.map(topic => `<li>${escapeHTML(topic.name)}<span class="under-review-label">Unverified</span></li>`).join('')}</ul>`
+        : '<p class="curriculum-empty-topics">Topics coming soon.</p>'}
+      ${subject.catalogueSubjectId ? `<button type="button" class="secondary-button" data-open-subject="${escapeHTML(subject.catalogueSubjectId)}">Open available study materials ${icons.arrowRight}</button>` : ''}
+    </article>`).join('') || `<div class="empty-state"><div class="empty-icon">🔎</div><h3>${query ? 'No matching subjects' : 'Content coming soon'}</h3><p>${query ? 'Try another search term.' : `No subject data is available for ${escapeHTML(category.name)} yet.`}</p></div>`}</div>`;
 }
 
 function subjectLibraryPage() {
@@ -5016,15 +5076,28 @@ function bindPageInteractions() {
         draft.countryName = control.value === 'KE' ? 'Kenya' : '';
         break;
       case 'level':
-        draft.levelId = control.value;
-        Object.assign(draft, { curriculumId: '', gradeId: '', academicYearId: '', pathwayId: '', combinationId: '', facultyId: '', programmeId: '', semesterId: '', preferredSubjectIds: [] });
+        draft.categoryId = control.value;
+        const category = AtlasCurriculum.getCategory(control.value);
+        draft.levelId = category?.educationLevelId || '';
+        draft.curriculumId = category?.curriculumId || '';
+        Object.assign(draft, { gradeId: '', academicYearId: '', pathwayId: '', combinationId: '', facultyId: '', programmeId: '', semesterId: '', preferredSubjectIds: [] });
         break;
       case 'curriculum':
         draft.curriculumId = control.value;
+        draft.categoryId = AtlasCurriculum.categoryForEducation({
+          levelId: draft.levelId,
+          curriculumId: control.value,
+          gradeId: draft.gradeId
+        })?.id || '';
         Object.assign(draft, { gradeId: '', academicYearId: '', pathwayId: '', combinationId: '', facultyId: '', programmeId: '', semesterId: '', preferredSubjectIds: [] });
         break;
       case 'grade':
         draft.gradeId = control.value;
+        draft.categoryId = AtlasCurriculum.categoryForEducation({
+          levelId: draft.levelId,
+          curriculumId: draft.curriculumId,
+          gradeId: control.value
+        })?.id || draft.categoryId;
         draft.academicYearId = draft.levelId === 'university' ? control.value : '';
         draft.semesterId = '';
         if (draft.levelId === 'university') {
@@ -5071,11 +5144,13 @@ function bindPageInteractions() {
       showToast('Enter the country name before saving your education preferences.', 'warning');
       return;
     }
-    const levelId = String(values.get('level') || '');
-    const curriculumId = String(values.get('curriculum') || '');
+    const categoryId = String(values.get('level') || '');
+    const category = AtlasCurriculum.getCategory(categoryId);
+    const levelId = category?.educationLevelId || '';
+    const curriculumId = category?.curriculumId || '';
     const gradeId = String(values.get('grade') || '');
     const patch = {
-      countryId, countryName, levelId, curriculumId, gradeId,
+      countryId, countryName, categoryId, levelId, curriculumId, gradeId,
       academicYearId: levelId === 'university' ? gradeId : '',
       preferredSubjectIds: values.getAll('preferredSubjectIds').map(String),
       pathwayId: String(values.get('pathway') || ''),
@@ -5088,6 +5163,8 @@ function bindPageInteractions() {
     if (saveEducationPreferences(patch, 'Education preferences saved. Your quiz progress and achievements are unchanged.')) {
       educationSettingsDraft = null;
       educationStage = null;
+      selectedCategory = 'all';
+      activeSubjectId = '';
       render();
     }
   });

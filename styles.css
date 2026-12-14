@@ -6633,3 +6633,114 @@ button:not(.switch) {
     scroll-behavior: auto !important;
   }
 }
+
+.curriculum-subject-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+
+.curriculum-subject-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.curriculum-subject-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.curriculum-subject-heading > span:first-child {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.curriculum-subject-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.curriculum-subject-heading h2,
+.curriculum-subject-heading h3 {
+  margin: 0;
+  color: var(--text);
+}
+
+.curriculum-subject-heading p,
+.curriculum-context {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.curriculum-topic-count,
+.under-review-label {
+  flex: 0 0 auto;
+  color: var(--brand-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.curriculum-context {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+
+.curriculum-topic-list {
+  display: grid;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.curriculum-topic-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-tint);
+}
+
+.curriculum-topic-list .upcoming-topic,
+.curriculum-empty-topics {
+  color: var(--muted);
+}
+
+.curriculum-topic-overview {
+  display: grid;
+  gap: 8px;
+}
+
+.curriculum-topic-overview > span {
+  padding: 10px 12px;
+  border-left: 2px solid var(--brand-text);
+  background: var(--surface);
+  border-radius: 0 8px 8px 0;
+}
+
+.curriculum-topic-overview strong {
+  color: var(--brand-text);
+}
+
+.curriculum-subject-card > .secondary-button {
+  margin-top: 14px;
+}
+
+@media (max-width: 480px) {
+  .curriculum-subject-card {
+    padding: 14px;
+  }
+
+  .curriculum-topic-count {
+    max-width: 68px;
+    text-align: right;
+  }
+}
