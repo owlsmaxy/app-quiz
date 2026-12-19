@@ -414,6 +414,7 @@ let subjectCatalogueLevel = 'all';
 let subjectLibraryQuery = '';
 let topicSearchQuery = '';
 let universalSearchQuery = '';
+let cloudContentState = { status: 'idle', data: null, error: '' };
 const questionContentLoader = window.AtlasQuestionContent?.createLoader(
   window.fetch?.bind(window),
   'question-data/',
@@ -1596,7 +1597,7 @@ function dashboardPage() {
           <div class="ai-assistant-header">
             <span class="ai-icon">${icons.sparkles}</span>
             <h3>AI Learning Assistant</h3>
-            <span class="ai-status">Demo Mode</span>
+            <span class="ai-status">Guest access</span>
           </div>
           <p>Stuck on a question? Ask Atlas AI for help with explanations, hints, step-by-step solutions and follow-up questions.</p>
           <div class="ai-features">
@@ -1687,7 +1688,7 @@ function helpPage() {
     <section class="help-grid">
       <article class="help-card"><h3>FAQ</h3><p>Common questions about quizzes, progress and membership.</p><button type="button" class="text-button">View FAQ ${icons.arrowRight}</button></article>
       <article class="help-card"><h3>Contact</h3><p>Reach out to the Atlas Learn support team.</p><button type="button" class="text-button">Contact Support ${icons.arrowRight}</button></article>
-      <article class="help-card"><h3>Demo Mode</h3><p>Atlas Learn runs in local demo mode. No data is sent to a server.</p><button type="button" class="text-button">Learn More ${icons.arrowRight}</button></article>
+      <article class="help-card"><h3>Guest access</h3><p>Play on this device without an account. Sign in to sync progress across devices and keep it safe.</p><button type="button" class="text-button" data-page="auth">Sign in to sync ${icons.arrowRight}</button></article>
     </section>`;
 }
 
@@ -1741,7 +1742,7 @@ function categoriesPage() {
     const count = quizzes.filter(quiz => quiz.category === category.id).length;
     return `<article class="category-card" tabindex="0" role="button" data-open-category="${category.id}" aria-label="Explore ${category.name} quizzes">${quizMark(category.id)}<h3>${category.name}</h3><p>${category.description}</p><div class="category-card-footer"><span>${count} quizzes</span><span>Explore →</span></div></article>`;
   }).join('') || `<div class="empty-state"><h3>${categoryId ? 'No quiz categories yet' : 'Choose a learning category'}</h3><p>${categoryId ? 'Quiz categories will appear here when relevant question sets are available.' : 'Choose a category in Settings to view relevant quiz categories.'}</p><button type="button" class="secondary-button" data-page="settings">Open Settings</button></div>`}</div>
-    <div class="demo-warning" style="margin-top:18px">Quizzes are available in demo mode. A connected learning catalog could add new courses and question sets.</div>`;
+    <div class="demo-warning" style="margin-top:18px">You’re browsing the guest question library. Sign in to sync your progress and unlock account-backed learning features.</div>`;
 }
 
 function educationPreferences() {
@@ -3969,7 +3970,7 @@ function settingsPage() {
       </form>
       <section class="settings-card account-tools-card">
         <div class="settings-card-head"><span class="settings-card-icon">${icons.profile}</span><div><h3>Account and data</h3><p>Export a copy or manage saved learning data.</p></div></div>
-        <div class="settings-form-actions"><button type="button" class="secondary-button" data-export-my-data>Export my data</button>${cloudSession?.user ? '<button type="button" class="danger-button" data-delete-my-data>Delete my data</button><button type="button" class="text-button" data-sign-out>Sign out</button>' : '<button type="button" class="danger-button" data-delete-my-data>Delete local learning data</button><button type="button" class="text-button" data-sign-out>Continue as guest</button>'}</div>
+        <div class="settings-form-actions"><button type="button" class="secondary-button" data-export-my-data>Export my data</button><button type="button" class="secondary-button" data-import-my-data>Import local backup</button><input type="file" accept="application/json,.json" data-import-my-data-input hidden>${cloudSession?.user ? '<button type="button" class="danger-button" data-delete-my-data>Delete my data</button><button type="button" class="text-button" data-sign-out>Sign out</button>' : '<button type="button" class="danger-button" data-delete-my-data>Delete local learning data</button><button type="button" class="text-button" data-sign-out>Continue as guest</button>'}</div>
       </section>
       ${cloudSession?.user ? `<div class="demo-warning">${cloudSyncReady ? 'Signed-in progress syncs to your Supabase account. This browser also keeps an offline cache.' : 'Your account is signed in, but progress sync is waiting for confirmation. Your guest copy has not been removed.'}</div>` : '<div class="demo-warning">Guest mode: settings and quiz activity are stored on this device. Sign in to sync your progress. Never enter a password unless secure account mode is available.</div>'}
     </div>`;
@@ -3985,7 +3986,7 @@ function authPage() {
       ${showNameField ? `<div class="field"><label for="demo-name">Display name</label><input id="demo-name" name="name" maxlength="40" autocomplete="nickname" value="${escapeHTML(state.profile.name && state.profile.name !== 'Guest learner' ? state.profile.name : '')}" required placeholder="What should we call you?"></div>` : ''}
       <div class="field"><label for="demo-email">Email ${cloudAuth ? '' : '(optional)'}</label><input id="demo-email" name="email" type="email" maxlength="120" autocomplete="email" value="${escapeHTML(state.profile.email || '')}" ${cloudAuth ? 'required' : ''} placeholder="you@example.com"></div>
       ${cloudAuth ? `<div class="field"><label for="demo-password">Password</label><input id="demo-password" name="password" type="password" minlength="8" autocomplete="${authMode === 'signup' ? 'new-password' : 'current-password'}" required placeholder="At least 8 characters"></div>` : ''}
-      <button type="submit" class="primary-button">${cloudAuth ? (authMode === 'signup' ? 'Create secure account' : 'Sign in securely') : (authMode === 'signup' ? 'Create local demo profile' : 'Continue in demo mode')} ${icons.arrow}</button></form>
+      <button type="submit" class="primary-button">${cloudAuth ? (authMode === 'signup' ? 'Create secure account' : 'Sign in securely') : (authMode === 'signup' ? 'Create local guest profile' : 'Continue as a guest')} ${icons.arrow}</button></form>
     ${cloudAuth ? `<div class="auth-divider"><span>or</span></div><button type="button" class="secondary-button auth-provider-button" data-magic-link>Send me a magic link</button><button type="button" class="secondary-button auth-provider-button" data-google-signin>Continue with Google</button><button type="button" class="secondary-button auth-provider-button" data-github-signin>Continue with GitHub</button>` : ''}
     <div class="auth-switch">${authMode === 'signup' ? 'Already have an account?' : 'New to Atlas Learn?'} <button type="button" data-auth-switch>${authMode === 'signup' ? 'Sign in' : 'Create an account'}</button></div>
     <div class="auth-switch"><button type="button" data-forgot-password>Forgot password?</button> ${cloudAuth ? 'We will email a secure reset link.' : 'Password recovery requires a secure account provider.'}</div>
@@ -4218,6 +4219,48 @@ async function exportLearningData() {
   } catch (error) {
     console.error('Atlas Learn could not prepare the data export.', error);
     showToast('Your data export could not be prepared in this browser.', 'warning');
+  }
+}
+function importedLearningState(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('The backup must be a JSON object.');
+  const candidate = payload.learning || payload.localOfflineCache || payload;
+  if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate) ||
+    (!candidate.profile && !candidate.settings && !Array.isArray(candidate.history))) {
+    throw new Error('This file is not an Atlas Learn learning-data backup.');
+  }
+  const temporaryKey = `${storageKey}-import-${Date.now()}`;
+  try {
+    localStorage.setItem(temporaryKey, JSON.stringify(candidate));
+    return loadState(temporaryKey);
+  } finally {
+    localStorage.removeItem(temporaryKey);
+  }
+}
+async function importLearningData(file) {
+  if (!file) return;
+  try {
+    const payload = JSON.parse(await file.text());
+    const imported = importedLearningState(payload);
+    const historyCount = imported.history.length;
+    const attemptCount = imported.quizAttempts.length;
+    const message = `Replace this browser's saved learning data with ${historyCount} quiz result${historyCount === 1 ? '' : 's'} and ${attemptCount} saved attempt${attemptCount === 1 ? '' : 's'}? Your current data will not be recoverable unless you export it first.`;
+    if (!window.confirm(message)) return;
+    const currentIdentity = {
+      signedIn: state.profile.signedIn,
+      email: state.profile.email,
+      membership: state.profile.membership,
+      membershipStartedAt: state.profile.membershipStartedAt,
+      membershipExpiresAt: state.profile.membershipExpiresAt
+    };
+    state = imported;
+    if (currentIdentity.signedIn) Object.assign(state.profile, currentIdentity);
+    persist();
+    applyPreferences();
+    render();
+    showToast('Your local learning backup was imported. Cloud sync will reconcile it when available.', 'success');
+  } catch (error) {
+    console.error('Atlas Learn could not import the data backup.', error);
+    showToast(error?.message || 'That backup could not be imported.', 'warning');
   }
 }
 async function saveExamPlanFromForm(form) {
@@ -4519,6 +4562,15 @@ function searchPage() {
   const query = universalSearchQuery.trim();
   const results = query ? SubjectCatalogue.searchCatalogue(query, { limit: 40 }) : { subjects: [], topics: [], lessons: [], suggestions: [] };
   const referenceMatches = query && window.AtlasLearningLibrary ? SubjectCatalogue.allSubjects().flatMap(subject => AtlasLearningLibrary.referencesFor(subject).filter(reference => `${reference.title} ${reference.author} ${reference.publisher} ${reference.section}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(reference => ({ ...reference, subjectId: subject.id, subjectName: subject.name }))).filter((reference, index, all) => all.findIndex(item => item.id === reference.id) === index).slice(0, 20) : [];
+  const cloud = cloudContentState.data || { subjects: [], courses: [], topics: [], materials: [], references: [] };
+  const cloudSubjects = query ? cloud.subjects.filter(item => `${item.name} ${item.description}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())).slice(0, 40) : [];
+  const courseById = new Map(cloud.courses.map(item => [item.id, item]));
+  const subjectById = new Map(cloud.subjects.map(item => [item.id, item]));
+  const cloudTopics = query ? cloud.topics.filter(item => `${item.name} ${item.description}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(item => ({ ...item, course: courseById.get(item.course_id), subject: subjectById.get(courseById.get(item.course_id)?.subject_id) })).slice(0, 40) : [];
+  const topicById = new Map(cloud.topics.map(item => [item.id, item]));
+  const cloudMaterials = query ? cloud.materials.filter(item => `${item.title} ${item.body}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())).map(item => ({ ...item, topic: topicById.get(item.topic_id), course: courseById.get(topicById.get(item.topic_id)?.course_id), subject: subjectById.get(courseById.get(topicById.get(item.topic_id)?.course_id)?.subject_id) })).slice(0, 40) : [];
+  const cloudReferences = query ? cloud.references.filter(item => `${item.title} ${item.author_or_institution} ${item.publisher} ${item.section}`.toLocaleLowerCase().includes(query.toLocaleLowerCase())).slice(0, 20) : [];
+  if (window.AtlasCloud?.isConfigured?.() && cloudContentState.status === 'idle') queueMicrotask(() => void loadCloudContent());
   const history = SubjectCatalogue.getSearchHistory();
   const recent = SubjectCatalogue.getRecentSearches();
   return `${pageHeading('UNIVERSAL SEARCH', 'Search everything', 'Find any subject, topic, concept or learning material across the entire catalogue.', '')}
@@ -4528,11 +4580,28 @@ function searchPage() {
       ${results.topics.length ? `<section class="search-section"><h3>Topics</h3><div class="search-topic-list">${results.topics.map(topic => `<article class="search-result-item" data-open-topic="${escapeHTML(topic.id)}" data-subject-id="${escapeHTML(topic.subjectId || '')}"><strong>${escapeHTML(topic.name)}</strong><span>${escapeHTML(topic.subjectName)} · ${escapeHTML(topic.courseName)}</span></article>`).join('')}</div></section>` : ''}
       ${results.lessons.length ? `<section class="search-section"><h3>Lessons</h3><div class="search-lesson-list">${results.lessons.map(lesson => `<article class="search-result-item" data-open-lesson="${escapeHTML(lesson.id)}" data-subject-id="${escapeHTML(lesson.subjectId || '')}" data-topic-id="${escapeHTML(lesson.topicId || '')}"><strong>${escapeHTML(lesson.title)}</strong><span>${escapeHTML(lesson.topicName)} · ${escapeHTML(lesson.subjectName)}</span></article>`).join('')}</div></section>` : ''}
       ${referenceMatches.length ? `<section class="search-section"><h3>References</h3><div class="search-reference-list">${referenceMatches.map(reference => `<article class="search-result-item"><strong>${escapeHTML(reference.title)}</strong><span>${escapeHTML(reference.author)} · ${escapeHTML(reference.subjectName)}</span><a href="${escapeHTML(reference.url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a></article>`).join('')}</div></section>` : ''}
-      ${!results.subjects.length && !results.topics.length && !results.lessons.length && !referenceMatches.length ? `<div class="empty-state"><p>No verified content matches "<span>${escapeHTML(query)}</span>".</p><button class="primary-button" data-ai-discover="${escapeHTML(query)}">Ask Atlas AI to generate an outline ${icons.sparkles}</button></div>` : ''}
+      ${cloudContentState.status === 'loading' ? '<section class="search-section"><p class="search-status">Loading connected learning content…</p></section>' : ''}
+      ${cloudContentState.status === 'error' ? '<section class="search-section"><p class="search-status warning">Connected content is unavailable. Showing local catalogue results.</p></section>' : ''}
+      ${cloudSubjects.length ? `<section class="search-section"><h3>Connected subjects</h3><div class="search-subject-list">${cloudSubjects.map(item => `<article class="search-result-item"><strong>${escapeHTML(item.name)}</strong><span>Connected catalogue · ${escapeHTML(item.description)}</span></article>`).join('')}</div></section>` : ''}
+      ${cloudTopics.length ? `<section class="search-section"><h3>Connected topics</h3><div class="search-topic-list">${cloudTopics.map(item => `<article class="search-result-item"><strong>${escapeHTML(item.name)}</strong><span>${escapeHTML(item.subject?.name || 'Connected catalogue')} · ${escapeHTML(item.course?.name || 'Topic')}</span></article>`).join('')}</div></section>` : ''}
+      ${cloudMaterials.length ? `<section class="search-section"><h3>Connected study materials</h3><div class="search-lesson-list">${cloudMaterials.map(item => `<article class="search-result-item"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.topic?.name || 'Study material')} · ${escapeHTML(item.material_type || 'Notes')}</span></article>`).join('')}</div></section>` : ''}
+      ${cloudReferences.length ? `<section class="search-section"><h3>Connected references</h3><div class="search-reference-list">${cloudReferences.map(reference => `<article class="search-result-item"><strong>${escapeHTML(reference.title)}</strong><span>${escapeHTML(reference.author_or_institution)}${reference.publisher ? ` · ${escapeHTML(reference.publisher)}` : ''}</span><a href="${escapeHTML(reference.source_url)}" target="_blank" rel="noopener noreferrer">Open source ↗</a></article>`).join('')}</div></section>` : ''}
+      ${!results.subjects.length && !results.topics.length && !results.lessons.length && !referenceMatches.length && !cloudSubjects.length && !cloudTopics.length && !cloudMaterials.length && !cloudReferences.length && cloudContentState.status !== 'loading' ? `<div class="empty-state"><p>No verified content matches "<span>${escapeHTML(query)}</span>".</p><button class="primary-button" data-ai-discover="${escapeHTML(query)}">Ask Atlas AI to generate an outline ${icons.sparkles}</button></div>` : ''}
     </div>` : ''}
     ${history.length ? `<section class="search-history"><h3>Recent searches</h3><div class="search-history-list">${history.map(item => `<button class="history-chip" data-search-history="${escapeHTML(item)}">${escapeHTML(item)}</button>`).join('')}<button class="text-button" data-clear-history>Clear history</button></div></section>` : ''}
     ${recent.length ? `<section class="search-recent"><h3>Popular this session</h3><div class="search-recent-list">${recent.map(item => `<button class="history-chip" data-search-recent="${escapeHTML(item.query)}">${escapeHTML(item.query)}</button>`).join('')}</div></section>` : ''}
     <div class="ai-discover-note"><span>${icons.sparkles}</span><strong>AI-powered discovery:</strong> Search for a topic not in the catalogue and Atlas AI will generate a structured outline, prerequisites and a learning pathway. AI-generated content is clearly labelled and is not academically verified.</div>`;
+}
+
+async function loadCloudContent() {
+  if (cloudContentState.status === 'loading' || !window.AtlasCloud?.isConfigured?.()) return;
+  cloudContentState = { status: 'loading', data: null, error: '' };
+  if (activePage === 'search') render();
+  const response = await window.AtlasCloud.loadLearningContent();
+  cloudContentState = response?.error
+    ? { status: 'error', data: null, error: response.error.message || 'Connected content could not be loaded.' }
+    : { status: 'ready', data: response.data, error: '' };
+  if (activePage === 'search') render();
 }
 
 function topicPage() {
@@ -5374,6 +5443,11 @@ function bindPageInteractions() {
   });
   document.querySelector('[data-clear-exam-plan]')?.addEventListener('click', () => void clearExamPlan());
   document.querySelector('[data-export-my-data]')?.addEventListener('click', () => void exportLearningData());
+  document.querySelector('[data-import-my-data]')?.addEventListener('click', () => document.querySelector('[data-import-my-data-input]')?.click());
+  document.querySelector('[data-import-my-data-input]')?.addEventListener('change', event => {
+    const input = event.currentTarget;
+    void importLearningData(input.files?.[0]).finally(() => { input.value = ''; });
+  });
   document.querySelectorAll('[data-setting-toggle]').forEach(button => button.addEventListener('click', () => {
     const key = button.dataset.settingToggle;
     state.settings[key] = !state.settings[key];
@@ -6432,5 +6506,5 @@ try {
 }
 if (storageReadFailed) showToast('Saved demo data could not be read. Fresh local progress has started.', 'warning');
 if (!hasSavedState && !storageReadFailed) {
-  window.setTimeout(() => showToast('You’re in browser-only demo mode. No account or password is required.', 'warning'), 600);
+  window.setTimeout(() => showToast('You’re in guest mode. Sign in to sync progress across devices.', 'warning'), 600);
 }

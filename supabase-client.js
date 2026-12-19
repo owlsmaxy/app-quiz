@@ -203,6 +203,20 @@
       error: null
     };
   }
+  async function loadLearningContent() {
+    const api = await requireClient();
+    if (api.error) return api;
+    const [subjects, courses, topics, materials, references] = await Promise.all([
+      api.from('subjects').select('id,slug,name,description,visibility').order('name').limit(500),
+      api.from('courses').select('id,subject_id,slug,name,description,visibility').order('name').limit(1000),
+      api.from('topics').select('id,course_id,slug,name,description,visibility,sort_order').order('sort_order').limit(2000),
+      api.from('topic_materials').select('id,topic_id,material_type,title,body,visibility,sort_order').order('sort_order').limit(3000),
+      api.from('content_references').select('id,topic_id,title,author_or_institution,publisher,section,source_url,review_status').eq('review_status', 'approved').order('title').limit(1000)
+    ]);
+    const failed = [subjects, courses, topics, materials, references].find(result => result.error);
+    if (failed) return { error: failed.error };
+    return { data: { subjects: subjects.data || [], courses: courses.data || [], topics: topics.data || [], materials: materials.data || [], references: references.data || [] }, error: null };
+  }
   async function deleteMyLearningData() {
     const api = await requireClient();
     if (api.error) return api;
@@ -239,6 +253,7 @@
     mergeGuestProgress,
     confirmGuestProgress,
     loadAccountSnapshot,
+    loadLearningContent,
     deleteMyLearningData
   });
 })();

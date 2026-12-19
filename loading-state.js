@@ -35,10 +35,16 @@
     startupFailure = String(reason?.message || reason || 'An initial request failed').slice(0, 220);
   });
 
+  const wakeMessageTimer = window.setTimeout(() => {
+    if (!loading || loading.hidden || !waking) return;
+    waking.hidden = false;
+    waking.textContent = 'Waking up Atlas Learn… this can take a few seconds.';
+  }, 3000);
   const wakeTimer = window.setTimeout(showStartupFailure, 15000);
 
   window.addEventListener('atlas:ready', () => {
     if (loading) loading.hidden = true;
+    window.clearTimeout(wakeMessageTimer);
     window.clearTimeout(wakeTimer);
   }, { once: true });
 

@@ -51,6 +51,9 @@
       : Math.round(((session.current + 1) / session.questions.length) * 100);
     const selectedOptions = Array.isArray(response) ? response : [response];
     const typeLabel = question.type.replaceAll('-', ' ');
+    const keyboardHint = ['multiple-choice', 'true-false'].includes(question.type)
+      ? '<p class="quiz-keyboard-hint" aria-label="Keyboard shortcut">Tip: press 1–4 to choose an answer, then Enter for the next question.</p>'
+      : '';
     let answerControl = '';
     if (['multiple-choice', 'true-false', 'multiple-answer'].includes(question.type)) {
       answerControl = `<div class="answer-list ${question.type === 'multiple-answer' ? 'multiple-answer-list' : ''}" role="${question.type === 'multiple-answer' ? 'group' : 'radiogroup'}" aria-labelledby="question-title"${question.type === 'multiple-answer' ? ' aria-label="Choose all correct answers"' : ''}>${question.options.map((option, index) => {
@@ -87,7 +90,8 @@
       <section class="question-card" aria-labelledby="question-title"><div class="question-number">QUESTION ${String(session.current + 1).padStart(2, '0')} · ${escapeHTML(typeLabel.toUpperCase())} · ${escapeHTML(question.difficulty.toUpperCase())}</div><p class="question-instructions">${escapeHTML(question.instructions)}${question.type === 'multiple-answer' ? ' Select all that apply.' : ''}</p><h2 id="question-title">${escapeHTML(question.prompt)}</h2>
         ${answerControl}
         ${mascot({ answered: showFeedback, correct, explanation: question.explanation })}
-        <div class="answer-explanation ${showFeedback ? `visible ${correct ? '' : 'wrong'}` : ''}" id="bank-answer-explanation" aria-live="polite">${showFeedback ? `${correct ? 'That’s right! ' : 'Not quite. '}${escapeHTML(question.explanation)}` : ''}</div>
+        <div class="answer-explanation ${showFeedback ? `visible ${correct ? '' : 'wrong'}` : ''}" id="bank-answer-explanation" aria-live="polite">${showFeedback ? `${correct ? 'That’s right! ' : `Not quite. The correct answer is ${escapeHTML(Array.isArray(question.correctAnswer) ? question.correctAnswer.join(' / ') : question.correctAnswer)}. `}${escapeHTML(question.explanation)}` : ''}</div>
+        ${keyboardHint}
         <div class="quiz-controls">${infinite ? '' : `<button type="button" class="secondary-button" data-bank-previous ${session.current === 0 ? 'disabled' : ''}>Previous</button><button type="button" class="secondary-button" data-bank-review>${session.review[session.current] ? 'Remove review mark' : 'Mark for review'}</button>`}${nextButton}${infinite ? '<button type="button" class="secondary-button" data-end-unlimited>End practice</button>' : ''}</div>
         ${session.confirming ? `<div class="quiz-submit-confirm" role="alert"><strong>Submit this session?</strong><span>${unansweredCount ? `${unansweredCount} question${unansweredCount === 1 ? ' is' : 's are'} unanswered and will be scored as unanswered.` : 'Review your answers before final submission.'}</span><button type="button" class="primary-button" data-confirm-bank-submit>Confirm submission</button><button type="button" class="text-button" data-cancel-bank-submit>Continue quiz</button></div>` : ''}
       </section></div>`;
@@ -113,7 +117,8 @@
           return `<button type="button" class="answer-option ${className}" data-answer="${index}" role="radio" aria-checked="${selected}" ${answered ? 'disabled' : ''}><span class="answer-key" aria-hidden="true">${String.fromCharCode(65 + index)}</span><span>${escapeHTML(option)}</span></button>`;
         }).join('')}</div>
         ${mascot({ answered: session.selected !== null, correct: session.selected === question.answer, explanation: question.explanation })}
-        <div class="answer-explanation ${session.selected !== null ? `visible ${session.selected === question.answer ? '' : 'wrong'}` : ''}" id="answer-explanation" aria-live="polite">${session.selected === question.answer ? 'That’s right! ' : 'Not quite. '}${session.selected !== null ? escapeHTML(question.explanation) : ''}</div>
+        <div class="answer-explanation ${session.selected !== null ? `visible ${session.selected === question.answer ? '' : 'wrong'}` : ''}" id="answer-explanation" aria-live="polite">${session.selected === null ? '' : session.selected === question.answer ? 'That’s right! ' : `Not quite. The correct answer is ${escapeHTML(question.options[question.answer])}. `}${session.selected !== null ? escapeHTML(question.explanation) : ''}</div>
+        <p class="quiz-keyboard-hint" aria-label="Keyboard shortcut">Tip: press 1–4 to choose an answer, then Enter for the next question.</p>
         <div class="quiz-controls"><button type="button" class="secondary-button" data-quiz-back ${session.current === 0 ? 'disabled' : ''}>Previous</button><button type="button" class="secondary-button" data-ask-atlas-quiz>Ask Atlas AI ${icons.chat}</button><button type="button" class="primary-button" data-quiz-next ${session.selected === null ? 'disabled' : ''}>${session.current === session.questions.length - 1 ? 'See results' : 'Next question'} →</button></div>
       </section></div>`;
   }
