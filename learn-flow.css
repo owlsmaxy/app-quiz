@@ -1,0 +1,762 @@
+/* Atlas Learn: level-driven learning flow (Phase 1)
+ * Home screens use the app's navy theme variables.
+ * Lesson, quiz and Pre-Primary pages open on sky blue with white cards and grey text.
+ */
+
+.lf,
+.lf-sky {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 8px 0 48px;
+}
+
+.lf button {
+  font: inherit;
+}
+
+/* ---------- Home: hero, progress, continue ---------- */
+.lf-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line, #24415f);
+  border-radius: 20px;
+  background: linear-gradient(135deg, #0d2a52 0%, #0a1f44 100%);
+  color: #ffffff;
+}
+
+.lf-hero h1 {
+  margin: 4px 0;
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  color: #ffffff;
+}
+
+.lf-eyebrow {
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #7dd3fc;
+}
+
+.lf-sub {
+  margin: 0;
+  color: #cbd5e1;
+}
+
+.lf-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.lf-grade {
+  display: grid;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+}
+
+.lf select,
+.lf-settings select {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #38557a;
+  border-radius: 12px;
+  background: #0a1f44;
+  color: #ffffff;
+  font: inherit;
+}
+
+.lf-progress {
+  display: grid;
+  gap: 8px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line, #24415f);
+  border-radius: 16px;
+  background: var(--surface, #0d1d33);
+  color: var(--text, #eaf2ff);
+}
+
+.lf-bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.3);
+}
+
+.lf-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #38bdf8, #2563eb);
+  transition: width 0.3s ease;
+}
+
+.lf-continue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  border: 0;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lf-continue span {
+  display: grid;
+  gap: 2px;
+}
+
+.lf-continue small {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+.lf-continue strong {
+  font-size: 1.1rem;
+}
+
+.lf-continue em {
+  font-style: normal;
+  opacity: 0.9;
+}
+
+/* ---------- Subjects and topic rows ---------- */
+.lf-subject {
+  margin-bottom: 16px;
+  padding: 18px;
+  border: 1px solid var(--line, #24415f);
+  border-radius: 18px;
+  background: var(--surface, #0d1d33);
+  color: var(--text, #eaf2ff);
+}
+
+.lf-subject header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.lf-subject header > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.lf-subject h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.lf-subject p {
+  margin: 2px 0 0;
+  color: var(--muted, #91a7c5);
+  font-size: 0.86rem;
+}
+
+.lf-subject-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: rgba(56, 189, 248, 0.16);
+  font-size: 1.5rem;
+}
+
+.lf-topic-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lf-topic {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line, #24415f);
+  border-radius: 14px;
+  background: rgba(148, 163, 184, 0.08);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+
+.lf-topic:hover {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  transform: translateY(-1px);
+}
+
+.lf-topic.is-done {
+  border-color: rgba(47, 191, 113, 0.5);
+}
+
+.lf-num {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.lf-topic-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.lf-topic-text small {
+  color: var(--muted, #91a7c5);
+}
+
+.lf-status {
+  font-size: 1.2rem;
+  color: #38bdf8;
+}
+
+.lf-topic.is-done .lf-status {
+  color: #2fbf71;
+  font-weight: 700;
+}
+
+.lf-empty,
+.lf-foot {
+  color: var(--muted, #91a7c5);
+}
+
+/* ---------- Buttons ---------- */
+.lf-btn,
+.lf-back,
+.lf-link {
+  cursor: pointer;
+}
+
+.lf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: #0b2a5b;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.lf-btn:hover:not(:disabled) {
+  background: #123b7c;
+}
+
+.lf-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.lf-btn-ghost {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: inherit;
+}
+
+.lf-btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.lf-hero .lf-btn-ghost {
+  color: #ffffff;
+}
+
+.lf-btn-light {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0b2a5b;
+}
+
+.lf-btn-light:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.lf-btn-fun {
+  background: #f59e0b;
+  color: #1f2937;
+}
+
+.lf-btn-fun:hover:not(:disabled) {
+  background: #fbbf24;
+}
+
+.lf-small {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+}
+
+.lf-xl {
+  min-height: 60px;
+  padding: 12px 28px;
+  font-size: 1.3rem;
+  border-radius: 18px;
+}
+
+.lf-back {
+  margin-bottom: 12px;
+  padding: 8px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #0b2a5b;
+  font-weight: 600;
+}
+
+.lf > .lf-back {
+  border-color: var(--line, #24415f);
+  background: transparent;
+  color: var(--text, #eaf2ff);
+}
+
+.lf-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #38bdf8;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+/* ---------- Level picker ---------- */
+.lf-level-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.lf-level {
+  display: grid;
+  gap: 4px;
+  padding: 18px;
+  border: 1px solid var(--line, #24415f);
+  border-radius: 18px;
+  background: var(--surface, #0d1d33);
+  color: var(--text, #eaf2ff);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.lf-level:hover,
+.lf-level.is-selected {
+  border-color: #38bdf8;
+  transform: translateY(-2px);
+}
+
+.lf-level-icon {
+  font-size: 2rem;
+}
+
+.lf-level small {
+  color: #7dd3fc;
+  font-weight: 600;
+}
+
+.lf-level em {
+  font-style: normal;
+  color: var(--muted, #91a7c5);
+  font-size: 0.86rem;
+}
+
+/* ---------- Sky blue pages: lessons, quizzes, Pre-Primary ---------- */
+.lf-sky {
+  padding: 20px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+  color: #0b1f44;
+}
+
+.lf-sky .lf-eyebrow {
+  color: #0369a1;
+}
+
+.lf-sky h1,
+.lf-sky h2,
+.lf-sky h3,
+.lf-sky p,
+.lf-sky li,
+.lf-sky dt {
+  color: inherit;
+}
+
+.lf-sky .lf-sub,
+.lf-sky dd,
+.lf-sky .lf-feedback.bad {
+  color: #475569;
+}
+
+.lf-lesson-head h1 {
+  margin: 4px 0;
+  font-size: clamp(1.5rem, 4vw, 2.1rem);
+}
+
+.lf-lesson {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.lf-lesson-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lf-lesson-toc p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+.lf-lesson-toc button {
+  padding: 8px 12px;
+  border: 1px solid #93c5fd;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  color: #0b2a5b;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.lf-lesson-toc button:hover {
+  background: #ffffff;
+}
+
+.lf-lesson-body {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.lf-card {
+  padding: 22px;
+  border: 1px solid #cbd5e1;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #0b1f44;
+  box-shadow: 0 6px 18px rgba(11, 31, 68, 0.08);
+}
+
+.lf-card h2 {
+  margin: 0 0 10px;
+  font-size: 1.25rem;
+  color: #0b2a5b;
+}
+
+.lf-card p,
+.lf-card li {
+  line-height: 1.7;
+  font-size: 1.02rem;
+}
+
+.lf-card ul {
+  padding-left: 20px;
+}
+
+.lf-example {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-left: 4px solid #0ea5e9;
+  border-radius: 10px;
+  background: #f0f9ff;
+}
+
+.lf-example p {
+  margin: 4px 0 0;
+}
+
+.lf-terms {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.lf-terms div {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #f1f5f9;
+}
+
+.lf-terms dt {
+  font-weight: 700;
+}
+
+.lf-terms dd {
+  margin: 2px 0 0;
+}
+
+.lf-check {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px dashed #60a5fa;
+  border-radius: 14px;
+  background: #f8fbff;
+}
+
+.lf-check-title {
+  margin: 0 0 4px;
+  font-size: 0.78rem !important;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0369a1;
+}
+
+.lf-options {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.lf-option {
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 2px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0b1f44;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.lf-option:hover:not(:disabled) {
+  border-color: #0ea5e9;
+  background: #f0f9ff;
+}
+
+.lf-option.correct {
+  border-color: #16a34a;
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.lf-option.wrong {
+  border-color: #dc2626;
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.lf-option:disabled {
+  cursor: default;
+}
+
+.lf-feedback {
+  margin: 8px 0 0;
+  font-weight: 600;
+}
+
+.lf-feedback.good {
+  color: #15803d;
+}
+
+.lf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.lf-pager {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+/* ---------- Quiz ---------- */
+.lf-question h2 {
+  font-size: 1.35rem;
+}
+
+.lf-question .lf-btn {
+  margin-top: 6px;
+}
+
+.lf-result {
+  text-align: center;
+}
+
+.lf-result .lf-actions {
+  justify-content: center;
+}
+
+.lf-score {
+  font-size: 1.4rem !important;
+  font-weight: 700;
+}
+
+/* ---------- Pre-Primary: big, friendly and colourful ---------- */
+.lf-little {
+  background: linear-gradient(180deg, #e0f2fe 0%, #fef9c3 100%);
+}
+
+.lf-bigcard,
+.lf-little .lf-result,
+.lf-little .lf-question {
+  text-align: center;
+}
+
+.lf-big {
+  font-size: clamp(4rem, 18vw, 7.5rem);
+  line-height: 1.1;
+  word-break: break-all;
+}
+
+.lf-word {
+  margin: 8px 0 0;
+  font-size: clamp(2.4rem, 10vw, 4rem);
+  color: #0b2a5b;
+}
+
+.lf-say {
+  font-size: 1.5rem !important;
+  font-weight: 600;
+}
+
+.lf-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.lf-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #93c5fd;
+}
+
+.lf-dots span.on {
+  background: #0b2a5b;
+  transform: scale(1.3);
+}
+
+.lf-little-nav {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+
+.lf-options-big {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.lf-little .lf-option {
+  min-height: 96px;
+  font-size: 2.6rem;
+  text-align: center;
+  border-radius: 20px;
+}
+
+.lf-little .lf-question h2 {
+  font-size: 1.8rem;
+}
+
+/* ---------- Settings card ---------- */
+.lf-settings {
+  display: grid;
+  gap: 12px;
+}
+
+.lf-field {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.lf-note {
+  margin: 0;
+  color: var(--muted, #91a7c5);
+  font-size: 0.9rem;
+}
+
+/* ---------- Wider screens ---------- */
+@media (min-width: 900px) {
+  .lf-lesson {
+    grid-template-columns: 230px 1fr;
+    align-items: start;
+  }
+
+  .lf-lesson-toc {
+    position: sticky;
+    top: 16px;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    padding: 14px;
+    border: 1px solid #93c5fd;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.6);
+  }
+
+  .lf-lesson-toc button {
+    border-radius: 10px;
+    text-align: left;
+  }
+}
+
+@media (max-width: 520px) {
+  .lf-sky {
+    padding: 12px;
+    border-radius: 18px;
+  }
+
+  .lf-card {
+    padding: 16px;
+  }
+
+  .lf-hero {
+    padding: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-topic,
+  .lf-level,
+  .lf-bar span {
+    transition: none;
+  }
+}

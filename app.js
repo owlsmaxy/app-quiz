@@ -3993,7 +3993,7 @@ function authPage() {
     <div class="auth-switch"><button type="button" data-page="home">Continue as guest</button></div></section>`;
 }
 
-const pageLabels = { home: 'Home', learn: 'Learn by level', 'explore-subjects': 'Explore Subjects', explore: 'Quizzes', search: 'Search', topic: 'Study topic', 'ai-chat': 'AI Tutor', analytics: 'My Progress', rewards: 'Achievements', certificates: 'Certificates', premium: 'Premium', settings: 'Settings', help: 'Help & Support', categories: 'Categories', 'quiz-builder': 'Quiz studio', plus: 'Atlas Plus', leaderboard: 'Leaderboard', profile: 'My profile', auth: 'Demo profile', quiz: 'Quiz session', verify: 'Certificate verification' };
+const pageLabels = { home: 'Home', dashboard: 'Dashboard', learn: 'Learn by level', 'explore-subjects': 'Explore Subjects', explore: 'Quizzes', search: 'Search', topic: 'Study topic', 'ai-chat': 'AI Tutor', analytics: 'My Progress', rewards: 'Achievements', certificates: 'Certificates', premium: 'Premium', settings: 'Settings', help: 'Help & Support', categories: 'Categories', 'quiz-builder': 'Quiz studio', plus: 'Atlas Plus', leaderboard: 'Leaderboard', profile: 'My profile', auth: 'Demo profile', quiz: 'Quiz session', verify: 'Certificate verification' };
 function navigate(page) {
   if (activePage === 'settings' && page !== 'settings' &&
     document.querySelector('[data-settings-form].is-dirty') &&
@@ -4156,7 +4156,7 @@ function render() {
   renderUser();
   document.getElementById('current-page-label').textContent = pageLabels[activePage] || 'Home';
   const page = {
-    home: dashboardPage, explore: explorePage, categories: categoriesPage, learn: educationPage, 'quiz-builder': quizBuilderPage, analytics: analyticsPage, premium: premiumPage, plus: plusDashboardPage,
+    home: window.AtlasLearnFlow ? window.AtlasLearnFlow.homePage : dashboardPage, dashboard: dashboardPage, explore: explorePage, categories: categoriesPage, learn: educationPage, 'quiz-builder': quizBuilderPage, analytics: analyticsPage, premium: premiumPage, plus: plusDashboardPage,
     rewards: rewardsPage, leaderboard: leaderboardPage, profile: profilePage, settings: settingsPage,
     auth: authPage, quiz: quizPage, verify: verifyCertificatePage, 'explore-subjects': exploreSubjectsPage, search: searchPage, topic: topicPage, 'ai-chat': aiChatPage, certificates: certificatesPage, help: helpPage
   }[activePage] || dashboardPage;
@@ -4167,6 +4167,7 @@ function render() {
   if (activePage === 'home') animateDashboardSystemIntro();
   document.getElementById('globe-dots')?.insertAdjacentHTML('beforeend', globeDots());
   bindPageInteractions();
+  if (window.AtlasLearnFlow) window.AtlasLearnFlow.afterRender(activePage);
   if (activePage === 'learn' && ['subject', 'topic'].includes(educationStage)) {
     const selected = educationSelectedItem();
     if (selected) loadEducationQuestionData(selected);
