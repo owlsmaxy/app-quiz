@@ -4167,7 +4167,6 @@ function render() {
   if (activePage === 'home') animateDashboardSystemIntro();
   document.getElementById('globe-dots')?.insertAdjacentHTML('beforeend', globeDots());
   bindPageInteractions();
-  if (window.AtlasLearnFlow) window.AtlasLearnFlow.afterRender(activePage);
   if (activePage === 'learn' && ['subject', 'topic'].includes(educationStage)) {
     const selected = educationSelectedItem();
     if (selected) loadEducationQuestionData(selected);

@@ -14,13 +14,13 @@
   'use strict';
 
   const levels = [
-    { id: 'pre-primary', label: 'Pre-Primary', icon: '🧸', grades: ['PP1', 'PP2'], blurb: 'Pictures, sounds and play for little learners.' },
-    { id: 'primary', label: 'Primary (CBC)', icon: '🎒', grades: ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'], blurb: 'Lower and upper primary under the CBC.' },
-    { id: 'junior-secondary', label: 'Junior Secondary', icon: '📘', grades: ['Grade 7', 'Grade 8', 'Grade 9'], blurb: 'Junior secondary school under the CBC.' },
-    { id: 'senior-secondary', label: 'Senior Secondary', icon: '🔬', grades: ['Grade 10', 'Grade 11', 'Grade 12'], blurb: 'Senior secondary school under the CBC.' },
-    { id: 'eight-four-four', label: '8-4-4', icon: '📚', grades: ['Form 1', 'Form 2', 'Form 3', 'Form 4'], blurb: 'The 8-4-4 secondary curriculum.' },
-    { id: 'tvet', label: 'TVET / College', icon: '🛠️', grades: ['Certificate', 'Diploma'], blurb: 'Technical, vocational and college courses.' },
-    { id: 'university', label: 'University', icon: '🏛️', grades: ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5'], blurb: 'University programmes and units.' },
+    { id: 'pre-primary', categoryId: 'pre-primary-cbc', label: 'Pre-Primary', icon: '🧸', grades: ['PP1', 'PP2'], blurb: 'Pictures, sounds and play for little learners.' },
+    { id: 'primary', categoryId: 'primary-cbc', label: 'Primary (CBC)', icon: '🎒', grades: ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6'], blurb: 'Lower and upper primary under the CBC.' },
+    { id: 'junior-secondary', categoryId: 'junior-secondary-cbc', label: 'Junior Secondary', icon: '📘', grades: ['Grade 7', 'Grade 8', 'Grade 9'], blurb: 'Junior secondary school under the CBC.' },
+    { id: 'senior-secondary', categoryId: 'senior-secondary-cbc', label: 'Senior Secondary', icon: '🔬', grades: ['Grade 10', 'Grade 11', 'Grade 12'], blurb: 'Senior secondary school under the CBC.' },
+    { id: 'eight-four-four', categoryId: 'secondary-844', label: '8-4-4', icon: '📚', grades: ['Form 1', 'Form 2', 'Form 3', 'Form 4'], blurb: 'The 8-4-4 secondary curriculum.' },
+    { id: 'tvet', categoryId: 'college-tvet', label: 'TVET / College', icon: '🛠️', grades: ['Certificate', 'Diploma'], blurb: 'Technical, vocational and college courses.' },
+    { id: 'university', categoryId: 'university', label: 'University', icon: '🏛️', grades: ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5'], blurb: 'University programmes and units.' },
   ];
 
   const subjects = {

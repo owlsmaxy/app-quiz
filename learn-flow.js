@@ -1,10 +1,12 @@
-/* Atlas Learn: level-driven learning flow (Phase 1)
+/* Atlas Learn: learning flow (Phase 1b)
  *
- * Level (Settings) -> Home (your subjects and topics) -> Subject table of contents
- * -> Lesson -> Quiz. Everything reads from window.AtlasLearnContent.
+ * Settings > Education preferences (Learning category)
+ *   -> Home shows ALL subjects and topics under that category
+ *   -> topic page with table of contents, check questions and a quiz.
  *
- * Your level, progress and bookmarks are saved in this browser (localStorage),
- * so they work without logging in.
+ * Subjects and topics come from the app's own catalogue (AtlasCurriculum).
+ * Topics that have full notes in learn-content.js are marked "Notes ready".
+ * Progress and bookmarks are saved in this browser (localStorage).
  */
 (function () {
   'use strict';
@@ -20,21 +22,21 @@
     { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
   ));
   const rich = text => esc(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  const levelById = id => C.levels.find(level => level.id === id) || null;
-  const subjectsFor = id => C.subjects[id] || [];
+  const norm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ');
 
-  /* ---------- saved data ---------- */
-  const blank = () => ({ levelId: '', grade: '', done: {}, bookmarks: [], lastTopic: '' });
+  /* ---------- saved data (progress and bookmarks only) ---------- */
+  const blank = () => ({ done: {}, bookmarks: [], lastTopic: '' });
 
   function load() {
     try {
       const raw = JSON.parse(localStorage.getItem(KEY));
       if (raw && typeof raw === 'object') {
-        const data = { ...blank(), ...raw };
-        if (!data.done || typeof data.done !== 'object') data.done = {};
-        if (!Array.isArray(data.bookmarks)) data.bookmarks = [];
-        if (data.levelId && !levelById(data.levelId)) { data.levelId = ''; data.grade = ''; }
-        return data;
+        return {
+          done: raw.done && typeof raw.done === 'object' ? raw.done : {},
+          bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks : [],
+          lastTopic: typeof raw.lastTopic === 'string' ? raw.lastTopic : '',
+        };
       }
     } catch (error) { /* ignore broken saved data */ }
     return blank();
@@ -46,13 +48,77 @@
 
   let store = load();
   let view = { name: 'home' };
-
-  const currentLevel = () => levelById(store.levelId);
-  const levelTopics = () => subjectsFor(store.levelId).flatMap(subject => subject.topics.map(topic => ({ subject, topic })));
   const isDone = id => Boolean(store.done[id]);
 
+  /* ---------- the chosen category (Settings > Education preferences) ---------- */
+  function preferences() {
+    try { return (typeof state !== 'undefined' && state.profile && state.profile.education) || {}; } catch (error) { return {}; }
+  }
+
+  function currentCategory() {
+    const AC = window.AtlasCurriculum;
+    if (!AC) return null;
+    const prefs = preferences();
+    return AC.getCategory(prefs.categoryId) || AC.categoryForEducation(prefs) || null;
+  }
+
+  function gradeLabel() {
+    try {
+      const grade = window.AtlasEducation.getById(window.AtlasEducation.grades, preferences().gradeId);
+      return grade ? grade.name : '';
+    } catch (error) { return ''; }
+  }
+
+  /* ---------- subjects and topics for a category ---------- */
+  const cache = new Map();
+
+  function subjectsFor(category) {
+    if (cache.has(category.id)) return cache.get(category.id);
+
+    let catalogue = [];
+    try { catalogue = window.AtlasCurriculum.getSubjects(category.id) || []; } catch (error) { catalogue = []; }
+
+    const subjects = catalogue.map(subject => ({
+      id: subject.id,
+      name: subject.name,
+      icon: subject.icon || '📘',
+      description: subject.description || '',
+      topics: (subject.topics || []).map(topic => ({
+        id: topic.id,
+        title: topic.name,
+        description: topic.description || '',
+        gradeIds: topic.gradeIds || (topic.gradeId ? [topic.gradeId] : []),
+        ready: false,
+      })),
+    }));
+
+    // Attach full lessons (learn-content.js) for this category.
+    const level = C.levels.find(item => item.categoryId === category.id);
+    const lessons = level ? (C.subjects[level.id] || []) : [];
+    lessons.forEach(lesson => {
+      let subject = subjects.find(item => norm(item.name) === norm(lesson.name));
+      if (!subject) {
+        subject = { id: lesson.id, name: lesson.name, icon: lesson.icon, description: lesson.description || '', topics: [] };
+        subjects.push(subject);
+      }
+      const ready = lesson.topics.map(topic => ({ ...topic, ready: true }));
+      const readyNames = new Set(ready.map(topic => norm(topic.title)));
+      subject.topics = [...ready, ...subject.topics.filter(topic => !readyNames.has(norm(topic.title)))];
+    });
+
+    // Subjects that have full notes come first.
+    const hasReady = subject => subject.topics.some(topic => topic.ready);
+    subjects.sort((a, b) => Number(hasReady(b)) - Number(hasReady(a)));
+
+    cache.set(category.id, subjects);
+    return subjects;
+  }
+
+  const allTopics = category => subjectsFor(category).flatMap(subject => subject.topics.map(topic => ({ subject, topic })));
+
   function findTopic(topicId) {
-    return levelTopics().find(item => item.topic.id === topicId) || null;
+    const category = currentCategory();
+    return category ? (allTopics(category).find(item => item.topic.id === topicId) || null) : null;
   }
 
   /* ---------- re-rendering ---------- */
@@ -67,126 +133,93 @@
     if (toTop) scrollTop();
   }
 
-  function toast(message) {
-    if (typeof showToast === 'function') showToast(message);
-  }
-
-  function setLevel(levelId, grade) {
-    const level = levelById(levelId);
-    if (!level) return false;
-    store.levelId = level.id;
-    store.grade = level.grades.includes(grade) ? grade : level.grades[0];
-    store.lastTopic = '';
-    save();
-    view = { name: 'home' };
-    return true;
-  }
-
   /* ---------- small pieces of markup ---------- */
-  const topicMeta = topic => (topic.kind === 'little'
-    ? `${topic.cards.length} pictures · ${topic.quiz.length} questions`
-    : `${topic.sections.length} sections · ${topic.quiz.length} quiz questions${topic.minutes ? ` · ${topic.minutes} min` : ''}`);
+  const topicMeta = topic => {
+    if (!topic.ready) return topic.description || 'Notes coming soon';
+    return topic.kind === 'little'
+      ? `${topic.cards.length} pictures · ${topic.quiz.length} questions`
+      : `${topic.sections.length} sections · ${topic.quiz.length} quiz questions${topic.minutes ? ` · ${topic.minutes} min` : ''}`;
+  };
 
   const bar = percent => `<div class="lf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div>`;
 
   function topicRow(subject, topic, index) {
     const done = isDone(topic.id);
-    return `<li><button type="button" class="lf-topic ${done ? 'is-done' : ''}" data-lf="open-topic" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}">
+    return `<li data-lf-row="${esc(norm(topic.title))}"><button type="button" class="lf-topic ${done ? 'is-done' : ''} ${topic.ready ? '' : 'is-outline'}" data-lf="open-topic" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}">
       <span class="lf-num">${index + 1}</span>
       <span class="lf-topic-text"><strong>${esc(topic.title)}</strong><small>${esc(topicMeta(topic))}</small></span>
-      <span class="lf-status" aria-label="${done ? 'Completed' : 'Not completed'}">${done ? '✓' : '›'}</span>
+      ${topic.ready ? '<span class="lf-tag">Notes ready</span>' : ''}
+      <span class="lf-status" aria-label="${done ? 'Completed' : 'Open topic'}">${done ? '✓' : '›'}</span>
     </button></li>`;
   }
 
-  /* ---------- level picker ---------- */
-  function pickerView() {
-    const first = !currentLevel();
+  /* ---------- home ---------- */
+  function chooseCategoryView() {
     return `<div class="lf">
       <section class="lf-hero"><div>
-        <p class="lf-eyebrow">${first ? 'WELCOME TO ATLAS LEARN' : 'CHANGE LEVEL'}</p>
-        <h1>${first ? 'Choose your level' : 'Which level do you study?'}</h1>
-        <p class="lf-sub">Home will show only the subjects and topics for your level. You can change it any time in Settings.</p>
+        <p class="lf-eyebrow">WELCOME TO ATLAS LEARN</p>
+        <h1>Choose your learning category</h1>
+        <p class="lf-sub">Open Settings, pick your category under Education preferences (Pre-Primary, Primary, Secondary, University and more) and save. Then come back here to see all your subjects and topics.</p>
       </div></section>
-      <div class="lf-level-grid">${C.levels.map(level => `
-        <button type="button" class="lf-level ${level.id === store.levelId ? 'is-selected' : ''}" data-lf="pick-level" data-level="${esc(level.id)}">
-          <span class="lf-level-icon">${level.icon}</span>
-          <strong>${esc(level.label)}</strong>
-          <small>${esc(level.grades[0])} – ${esc(level.grades[level.grades.length - 1])}</small>
-          <em>${esc(level.blurb)}</em>
-        </button>`).join('')}</div>
-      ${first ? '' : '<p><button type="button" class="lf-btn lf-btn-ghost" data-lf="home">Cancel</button></p>'}
+      <p><button type="button" class="lf-btn" data-lf="go-settings">Open Education preferences →</button></p>
+      <p class="lf-foot"><button type="button" class="lf-link" data-page="dashboard">Open my dashboard instead →</button></p>
     </div>`;
   }
 
-  /* ---------- home ---------- */
-  function homeView() {
-    const level = currentLevel();
-    const subjects = subjectsFor(level.id);
-    const topics = levelTopics();
-    const done = topics.filter(item => isDone(item.topic.id)).length;
-    const percent = topics.length ? Math.round((done * 100) / topics.length) : 0;
+  function homeView(category) {
+    const subjects = subjectsFor(category);
+    const topics = allTopics(category);
+    const ready = topics.filter(item => item.topic.ready);
+    const done = ready.filter(item => isDone(item.topic.id)).length;
+    const percent = ready.length ? Math.round((done * 100) / ready.length) : 0;
     const last = store.lastTopic ? findTopic(store.lastTopic) : null;
     const saved = store.bookmarks.map(findTopic).filter(Boolean);
+    const grade = gradeLabel();
     const name = (typeof state !== 'undefined' && state.profile && state.profile.signedIn && state.profile.name) ? state.profile.name : '';
+    const openAll = subjects.length <= 9;
 
     return `<div class="lf">
       <section class="lf-hero">
         <div>
           <p class="lf-eyebrow">${name ? `HELLO, ${esc(name.toUpperCase())}` : 'YOUR LEARNING SPACE'}</p>
-          <h1>${level.icon} ${esc(level.label)}</h1>
-          <p class="lf-sub">${esc(level.blurb)}</p>
+          <h1>${esc(category.icon || '🎓')} ${esc(category.name)}</h1>
+          <p class="lf-sub">${subjects.length} subjects · ${topics.length} topics${grade ? ` · ${esc(grade)}` : ''}</p>
         </div>
         <div class="lf-hero-actions">
-          <label class="lf-grade"><span>Class / year</span>
-            <select data-lf-select="grade" aria-label="Class or year">${level.grades.map(grade => `<option ${grade === store.grade ? 'selected' : ''}>${esc(grade)}</option>`).join('')}</select>
-          </label>
-          <button type="button" class="lf-btn lf-btn-ghost" data-lf="change-level">Change level</button>
+          <button type="button" class="lf-btn lf-btn-ghost" data-lf="go-settings">Change category</button>
         </div>
       </section>
 
-      <section class="lf-progress">
-        <div><strong>${done} of ${topics.length}</strong> topics completed</div>
+      ${ready.length ? `<section class="lf-progress">
+        <div><strong>${done} of ${ready.length}</strong> lessons with full notes completed</div>
         ${bar(percent)}
-      </section>
+      </section>` : ''}
 
       ${last ? `<button type="button" class="lf-continue" data-lf="open-topic" data-subject="${esc(last.subject.id)}" data-topic="${esc(last.topic.id)}">
         <span><small>CONTINUE LEARNING</small><strong>${esc(last.topic.title)}</strong><em>${esc(last.subject.name)}</em></span><span aria-hidden="true">→</span></button>` : ''}
 
-      ${subjects.length ? subjects.map(subject => {
-        const subjectDone = subject.topics.filter(topic => isDone(topic.id)).length;
-        return `<section class="lf-subject">
-          <header>
-            <span class="lf-subject-icon" aria-hidden="true">${subject.icon}</span>
-            <div><h2>${esc(subject.name)}</h2><p>${subjectDone} of ${subject.topics.length} topics done</p></div>
-            <button type="button" class="lf-btn lf-btn-ghost lf-small" data-lf="open-subject" data-subject="${esc(subject.id)}">Table of contents</button>
-          </header>
-          <ol class="lf-topic-list">${subject.topics.map((topic, index) => topicRow(subject, topic, index)).join('')}</ol>
-        </section>`;
-      }).join('') : '<p class="lf-empty">No subjects for this level yet. More are coming soon.</p>'}
+      ${subjects.length > 6 ? `<label class="lf-search"><span class="lf-sr">Search subjects and topics</span>
+        <input type="search" placeholder="Search subjects and topics…" data-lf-filter autocomplete="off"></label>` : ''}
 
-      ${saved.length ? `<section class="lf-subject"><header><span class="lf-subject-icon" aria-hidden="true">★</span><div><h2>Saved topics</h2><p>${saved.length} bookmarked</p></div></header>
+      ${subjects.length ? subjects.map(subject => {
+        const readyCount = subject.topics.filter(topic => topic.ready).length;
+        const searchText = norm([subject.name, ...subject.topics.map(topic => topic.title)].join(' '));
+        return `<details class="lf-subject" data-lf-subject="${esc(norm(subject.name))}" data-lf-search="${esc(searchText)}" ${(openAll || readyCount) ? 'open' : ''}>
+          <summary>
+            <span class="lf-subject-icon" aria-hidden="true">${esc(subject.icon)}</span>
+            <span class="lf-subject-title"><h2>${esc(subject.name)}</h2><p>${subject.topics.length} topics${readyCount ? ` · ${readyCount} with full notes` : ''}</p></span>
+            <span class="lf-chevron" aria-hidden="true">⌄</span>
+          </summary>
+          <ol class="lf-topic-list">${subject.topics.map((topic, index) => topicRow(subject, topic, index)).join('')}</ol>
+        </details>`;
+      }).join('') : `<p class="lf-empty">No subjects are available for ${esc(category.name)} yet. More are coming soon.</p>`}
+
+      <p class="lf-empty" data-lf-nomatch hidden>No subjects or topics match your search.</p>
+
+      ${saved.length ? `<section class="lf-subject lf-saved"><h2>★ Saved topics</h2>
         <ol class="lf-topic-list">${saved.map((item, index) => topicRow(item.subject, item.topic, index)).join('')}</ol></section>` : ''}
 
       <p class="lf-foot"><button type="button" class="lf-link" data-page="dashboard">Open my dashboard (streaks, goals and stats) →</button></p>
-    </div>`;
-  }
-
-  /* ---------- subject table of contents ---------- */
-  function subjectView() {
-    const subject = subjectsFor(store.levelId).find(item => item.id === view.subject);
-    if (!subject) { view = { name: 'home' }; return homeView(); }
-    const level = currentLevel();
-    const done = subject.topics.filter(topic => isDone(topic.id)).length;
-    const percent = subject.topics.length ? Math.round((done * 100) / subject.topics.length) : 0;
-    return `<div class="lf">
-      <button type="button" class="lf-back" data-lf="home">← Back to Home</button>
-      <section class="lf-hero"><div>
-        <p class="lf-eyebrow">${esc(level.label.toUpperCase())} · TABLE OF CONTENTS</p>
-        <h1>${subject.icon} ${esc(subject.name)}</h1>
-        <p class="lf-sub">${esc(subject.description || '')}</p>
-      </div></section>
-      <section class="lf-progress"><div><strong>${done} of ${subject.topics.length}</strong> topics completed</div>${bar(percent)}</section>
-      <ol class="lf-topic-list lf-toc">${subject.topics.map((topic, index) => topicRow(subject, topic, index)).join('')}</ol>
     </div>`;
   }
 
@@ -281,9 +314,41 @@
     </div>`;
   }
 
-  function topicView() {
+  /* A topic from the catalogue that does not have full notes yet */
+  function outlineView(subject, topic) {
+    const { prev, next } = neighbours(subject, topic);
+    let grades = [];
+    try {
+      grades = (topic.gradeIds || []).map(id => window.AtlasEducation.getById(window.AtlasEducation.grades, id)).filter(Boolean).map(item => item.name);
+    } catch (error) { grades = []; }
+    return `<div class="lf-sky">
+      <button type="button" class="lf-back" data-lf="home">← Back to Home</button>
+      <header class="lf-lesson-head">
+        <p class="lf-eyebrow">${esc(subject.name.toUpperCase())} · TOPIC ${subject.topics.findIndex(item => item.id === topic.id) + 1}</p>
+        <h1>${esc(topic.title)}</h1>
+        ${grades.length ? `<p class="lf-sub">${esc(grades.join(' · '))}</p>` : ''}
+      </header>
+      <article class="lf-card lf-outline">
+        <h2>About this topic</h2>
+        <p>${esc(topic.description || 'This topic is part of your learning category.')}</p>
+        <div class="lf-example"><strong>Notes coming soon</strong>
+          <p>The full notes and quiz for this topic are still being written. Topics marked <em>Notes ready</em> on Home already have complete lessons you can read and be quizzed on.</p></div>
+        <div class="lf-actions">
+          <button type="button" class="lf-btn" data-lf="home">Back to my subjects</button>
+          <button type="button" class="lf-btn lf-btn-light" data-page="explore">Try a quiz instead</button>
+        </div>
+        <div class="lf-pager">
+          ${prev ? `<button type="button" class="lf-btn lf-btn-light" data-lf="open-topic" data-subject="${esc(subject.id)}" data-topic="${esc(prev.id)}">← ${esc(prev.title)}</button>` : '<span></span>'}
+          ${next ? `<button type="button" class="lf-btn lf-btn-light" data-lf="open-topic" data-subject="${esc(subject.id)}" data-topic="${esc(next.id)}">${esc(next.title)} →</button>` : '<span></span>'}
+        </div>
+      </article>
+    </div>`;
+  }
+
+  function topicView(category) {
     const found = findTopic(view.topic);
-    if (!found) { view = { name: 'home' }; return homeView(); }
+    if (!found) { view = { name: 'home' }; return homeView(category); }
+    if (!found.topic.ready) return outlineView(found.subject, found.topic);
     return found.topic.kind === 'little' ? littleView(found.subject, found.topic) : lessonView(found.subject, found.topic);
   }
 
@@ -295,9 +360,9 @@
     explain: item.explain || '',
   }));
 
-  function quizView() {
+  function quizView(category) {
     const found = findTopic(view.topic);
-    if (!found) { view = { name: 'home' }; return homeView(); }
+    if (!found || !found.topic.ready) { view = { name: 'home' }; return homeView(category); }
     const { subject, topic } = found;
     const little = topic.kind === 'little';
     const questions = questionsOf(topic);
@@ -347,58 +412,23 @@
 
   /* ---------- the Home page used by app.js ---------- */
   function homePage() {
-    if (!currentLevel() || view.name === 'picker') return pickerView();
-    if (view.name === 'subject') return subjectView();
-    if (view.name === 'topic') return topicView();
-    if (view.name === 'quiz') return quizView();
-    return homeView();
-  }
-
-  /* ---------- Settings: learning level card ---------- */
-  function fillSettings(card) {
-    const level = currentLevel();
-    card.innerHTML = `
-      <h2>Learning level</h2>
-      <p class="lf-note">Home shows only the subjects and topics for the level you choose here.</p>
-      <label class="lf-field"><span>Education level</span>
-        <select data-lf-select="level" aria-label="Education level">
-          ${level ? '' : '<option value="" selected disabled>Choose a level…</option>'}
-          ${C.levels.map(item => `<option value="${esc(item.id)}" ${item.id === store.levelId ? 'selected' : ''}>${esc(item.label)}</option>`).join('')}
-        </select>
-      </label>
-      <label class="lf-field"><span>Class / year</span>
-        <select data-lf-select="grade" aria-label="Class or year" ${level ? '' : 'disabled'}>
-          ${level ? level.grades.map(grade => `<option ${grade === store.grade ? 'selected' : ''}>${esc(grade)}</option>`).join('') : '<option>Choose a level first</option>'}
-        </select>
-      </label>
-      <button type="button" class="lf-btn" data-lf="go-home">See my subjects on Home →</button>`;
-  }
-
-  function mountSettings() {
-    const layout = document.querySelector('.settings-layout');
-    if (!layout || document.getElementById('lf-settings')) return;
-    const card = document.createElement('section');
-    card.className = 'settings-card lf-settings';
-    card.id = 'lf-settings';
-    layout.prepend(card);
-    fillSettings(card);
-  }
-
-  function afterRender(page) {
-    if (page === 'settings') mountSettings();
+    const category = currentCategory();
+    if (!category) return chooseCategoryView();
+    if (view.name === 'topic') return topicView(category);
+    if (view.name === 'quiz') return quizView(category);
+    return homeView(category);
   }
 
   /* ---------- clicks ---------- */
   function openTopic(subjectId, topicId) {
     view = { name: 'topic', subject: subjectId, topic: topicId, step: 0 };
-    store.lastTopic = topicId;
-    save();
+    const found = findTopic(topicId);
+    if (found && found.topic.ready) { store.lastTopic = topicId; save(); }
   }
 
   function finishQuiz(found) {
     const { topic } = found;
-    const total = topic.quiz.length;
-    const percent = Math.round((view.score * 100) / total);
+    const percent = Math.round((view.score * 100) / topic.quiz.length);
     const passed = topic.kind === 'little' || percent >= PASS_MARK * 100;
     const previous = store.done[topic.id];
     if (passed) {
@@ -439,19 +469,13 @@
       return;
     }
 
-    if (action === 'go-home') {
-      if (typeof navigate === 'function') navigate('home');
+    if (action === 'go-settings') {
+      if (typeof navigate === 'function') navigate('settings');
       return;
     }
 
-    if (action === 'pick-level') {
-      if (setLevel(el.dataset.level)) { toast(`Level set to ${currentLevel().label}`); rerender(true); }
-    } else if (action === 'change-level') {
-      view = { name: 'picker' }; rerender(true);
-    } else if (action === 'home') {
+    if (action === 'home') {
       view = { name: 'home' }; rerender(true);
-    } else if (action === 'open-subject') {
-      view = { name: 'subject', subject: el.dataset.subject }; rerender(true);
     } else if (action === 'open-topic') {
       openTopic(el.dataset.subject, el.dataset.topic); rerender(true);
     } else if (action === 'step') {
@@ -483,23 +507,29 @@
     }
   });
 
-  document.addEventListener('change', event => {
-    const el = event.target.closest('[data-lf-select]');
-    if (!el) return;
-    const onSettings = typeof activePage !== 'undefined' && activePage === 'settings';
-    if (el.dataset.lfSelect === 'level') {
-      if (setLevel(el.value)) toast(`Level set to ${currentLevel().label}`);
-    } else if (el.dataset.lfSelect === 'grade') {
-      const level = currentLevel();
-      if (level && level.grades.includes(el.value)) { store.grade = el.value; save(); }
-    }
-    if (onSettings) {
-      const card = document.getElementById('lf-settings');
-      if (card) fillSettings(card);
-    } else {
-      rerender(false);
-    }
+  /* Search box on Home (filters without re-drawing the page) */
+  document.addEventListener('input', event => {
+    const input = event.target.closest('[data-lf-filter]');
+    if (!input) return;
+    const query = norm(input.value);
+    let shown = 0;
+    document.querySelectorAll('.lf-subject[data-lf-subject]').forEach(subject => {
+      const nameMatch = !query || subject.dataset.lfSubject.includes(query);
+      const rows = [...subject.querySelectorAll('[data-lf-row]')];
+      let anyRow = false;
+      rows.forEach(row => {
+        const match = !query || nameMatch || row.dataset.lfRow.includes(query);
+        row.hidden = !match;
+        if (match) anyRow = true;
+      });
+      const visible = !query || nameMatch || anyRow;
+      subject.hidden = !visible;
+      if (query && visible) subject.open = true;
+      if (visible) shown += 1;
+    });
+    const none = document.querySelector('[data-lf-nomatch]');
+    if (none) none.hidden = shown > 0;
   });
 
-  window.AtlasLearnFlow = { homePage, afterRender };
+  window.AtlasLearnFlow = { homePage };
 }());

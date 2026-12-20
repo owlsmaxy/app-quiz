@@ -55,24 +55,6 @@
   gap: 10px;
 }
 
-.lf-grade {
-  display: grid;
-  gap: 4px;
-  font-size: 0.78rem;
-  color: #cbd5e1;
-}
-
-.lf select,
-.lf-settings select {
-  min-height: 42px;
-  padding: 8px 12px;
-  border: 1px solid #38557a;
-  border-radius: 12px;
-  background: #0a1f44;
-  color: #ffffff;
-  font: inherit;
-}
-
 .lf-progress {
   display: grid;
   gap: 8px;
@@ -146,21 +128,30 @@
   color: var(--text, #eaf2ff);
 }
 
-.lf-subject header {
+.lf-subject summary {
   display: flex;
   align-items: center;
   gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.lf-subject summary::-webkit-details-marker {
+  display: none;
+}
+
+.lf-subject[open] summary {
   margin-bottom: 12px;
 }
 
-.lf-subject header > div {
+.lf-subject-title {
   flex: 1;
   min-width: 0;
 }
 
 .lf-subject h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.1rem;
 }
 
 .lf-subject p {
@@ -169,14 +160,70 @@
   font-size: 0.86rem;
 }
 
+.lf-chevron {
+  font-size: 1.3rem;
+  color: #38bdf8;
+  transition: transform 0.2s ease;
+}
+
+.lf-subject[open] .lf-chevron {
+  transform: rotate(180deg);
+}
+
 .lf-subject-icon {
   display: grid;
+  flex: 0 0 46px;
   place-items: center;
   width: 46px;
   height: 46px;
   border-radius: 14px;
   background: rgba(56, 189, 248, 0.16);
   font-size: 1.5rem;
+}
+
+.lf-saved h2 {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+
+.lf-tag {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(47, 191, 113, 0.18);
+  color: #4ade80;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lf-topic.is-outline .lf-num {
+  background: #475569;
+}
+
+.lf-search {
+  display: block;
+  margin-bottom: 16px;
+}
+
+.lf-search input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  border: 1px solid #38557a;
+  border-radius: 14px;
+  background: #0a1f44;
+  color: #ffffff;
+  font: inherit;
+}
+
+.lf-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .lf-topic-list {
@@ -349,48 +396,6 @@
   font: inherit;
   font-weight: 600;
   text-decoration: underline;
-}
-
-/* ---------- Level picker ---------- */
-.lf-level-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.lf-level {
-  display: grid;
-  gap: 4px;
-  padding: 18px;
-  border: 1px solid var(--line, #24415f);
-  border-radius: 18px;
-  background: var(--surface, #0d1d33);
-  color: var(--text, #eaf2ff);
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.15s ease, transform 0.15s ease;
-}
-
-.lf-level:hover,
-.lf-level.is-selected {
-  border-color: #38bdf8;
-  transform: translateY(-2px);
-}
-
-.lf-level-icon {
-  font-size: 2rem;
-}
-
-.lf-level small {
-  color: #7dd3fc;
-  font-weight: 600;
-}
-
-.lf-level em {
-  font-style: normal;
-  color: var(--muted, #91a7c5);
-  font-size: 0.86rem;
 }
 
 /* ---------- Sky blue pages: lessons, quizzes, Pre-Primary ---------- */
@@ -606,6 +611,11 @@
   margin-top: 16px;
 }
 
+.lf-outline .lf-actions,
+.lf-outline .lf-pager {
+  margin-top: 16px;
+}
+
 /* ---------- Quiz ---------- */
 .lf-question h2 {
   font-size: 1.35rem;
@@ -696,24 +706,6 @@
   font-size: 1.8rem;
 }
 
-/* ---------- Settings card ---------- */
-.lf-settings {
-  display: grid;
-  gap: 12px;
-}
-
-.lf-field {
-  display: grid;
-  gap: 6px;
-  font-weight: 600;
-}
-
-.lf-note {
-  margin: 0;
-  color: var(--muted, #91a7c5);
-  font-size: 0.9rem;
-}
-
 /* ---------- Wider screens ---------- */
 @media (min-width: 900px) {
   .lf-lesson {
@@ -755,7 +747,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .lf-topic,
-  .lf-level,
   .lf-bar span {
     transition: none;
   }
