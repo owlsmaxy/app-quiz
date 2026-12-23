@@ -293,7 +293,7 @@
     description: `Sample academic programme in ${name}.`,
     units: [
       ...units,
-      ...[3, 4].flatMap(year => [1, 2].map(semester => {
+      ...(id === 'software-engineering' ? [] : [3, 4].flatMap(year => [1, 2].map(semester => {
         const topics = year === 3
           ? ['Advanced concepts and methods', 'Applied analysis and evaluation']
           : ['Specialist practice', 'Research and project design'];
@@ -306,7 +306,7 @@
           semester,
           topics
         );
-      }))
+      }))]),
     ]
   });
   const university = [
@@ -314,10 +314,12 @@
       id: 'computing-and-informatics', name: 'Faculty of Computing and Informatics', icon: '💻',
       programmes: [
         programme('software-engineering', 'Software Engineering', [
-          unit('software-programming', 'Programming Fundamentals', 1, 1, ['Problem decomposition', 'Variables and expressions']),
-          unit('software-web', 'Web Development Foundations', 1, 2, ['Page structure and semantics', 'Responsive design']),
-          unit('software-design', 'Software Design', 2, 1, ['Requirements and modelling', 'Design patterns']),
-          unit('software-quality', 'Software Quality', 2, 2, ['Testing strategies', 'Reliable delivery'])
+          unit('bcu111', 'BCU111 Communication Skills', 1, 1, ['Communication process and barriers', 'Listening and speaking', 'Academic reading and writing', 'Presentations and referencing']),
+          unit('bcu112', 'BCU112 Digital Literacy', 1, 1, ['Computer and mobile device basics', 'Files and cloud tools', 'Online research and source evaluation', 'Digital safety and privacy']),
+          unit('bcu113', 'BCU113 Health and Wellness Management', 1, 1, ['Physical and mental wellbeing', 'Stress and time management', 'Healthy habits', 'Personal safety and support']),
+          unit('software-programming', 'BSD111 Structured Programming and Algorithms', 1, 1, ['Problem decomposition', 'Variables and expressions', 'Algorithms, pseudocode and flowcharts', 'Selection, iteration and functions']),
+          unit('bsd112', 'BSD112 Fundamentals of Software Engineering', 1, 1, ['Software engineering foundations', 'Development life cycles', 'Requirements and user needs', 'Software quality and teamwork']),
+          unit('mat111', 'MAT111 Basic Mathematics', 1, 1, ['Number systems and operations', 'Algebra and equations', 'Graphs and functions', 'Measurement and basic statistics'])
         ]),
         programme('computer-science', 'Computer Science', [
           unit('cs-programming', 'Programming and Algorithms', 1, 1, ['Algorithmic thinking', 'Data and control flow']),

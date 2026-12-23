@@ -202,7 +202,9 @@
         seen.add(key);
         return true;
       });
-      subject.topics.sort((left, right) => left.name.localeCompare(right.name));
+      if (subject.hierarchy?.programme !== 'Software Engineering') {
+        subject.topics.sort((left, right) => left.name.localeCompare(right.name));
+      }
     }
     return [...byName.values()].sort((left, right) => left.name.localeCompare(right.name));
   }

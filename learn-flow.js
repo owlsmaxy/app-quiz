@@ -83,6 +83,7 @@
       name: subject.name,
       icon: subject.icon || '📘',
       description: subject.description || '',
+      hierarchy: subject.hierarchy || null,
       topics: (subject.topics || []).map(topic => ({
         id: topic.id,
         title: topic.name,
@@ -90,6 +91,7 @@
         gradeIds: topic.gradeIds || (topic.gradeId ? [topic.gradeId] : []),
         ready: Boolean(window.AtlasTextbook?.hasFullLesson(topic.id)),
         fullLesson: Boolean(window.AtlasTextbook?.hasFullLesson(topic.id)),
+        draftNotVerified: subject.hierarchy?.programme === 'Software Engineering',
       })),
     }));
 
@@ -136,6 +138,7 @@
 
   /* ---------- small pieces of markup ---------- */
   const topicMeta = topic => {
+    if (!topic.ready && topic.draftNotVerified) return 'Coming soon';
     if (!topic.ready) return topic.description || 'Notes coming soon';
     if (topic.fullLesson) {
       const lesson = window.AtlasTextbook.get(topic.id);
@@ -156,6 +159,7 @@
       <span class="lf-num">${index + 1}</span>
       <span class="lf-topic-text"><strong>${esc(topic.title)}</strong><small>${esc(topicMeta(topic))}${topic.fullLesson ? ` · ${textbookPercent}% read` : ''}</small></span>
       ${topic.ready ? '<span class="lf-tag">Notes ready</span>' : ''}
+      ${topic.draftNotVerified ? '<span class="lf-tag lf-draft">Draft - not verified</span>' : ''}
       ${bookmarked ? '<span class="lf-tag" aria-label="Bookmarked">★ Saved</span>' : ''}
       <span class="lf-status" aria-label="${done ? 'Completed' : 'Open topic'}">${done ? '✓' : '›'}</span>
     </button></li>`;
