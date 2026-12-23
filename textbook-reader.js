@@ -13,6 +13,15 @@
   function registerMany(map) { Object.entries(map).forEach(([id, content]) => register(id, content)); }
   function get(topicId) { return registry[topicId] || null; }
   function hasFullLesson(topicId) { return Boolean(registry[topicId]); }
+  function getRegisteredTopicIds() { return Object.keys(registry); }
+  function getProgress(topicId) {
+    const content = registry[topicId];
+    if (!content) return { count: 0, total: 0, percent: 0 };
+    return progressSummary(topicId, content.sections.map(section => section.id));
+  }
+  function isBookmarked(topicId) {
+    return Boolean(window.SubjectCatalogue?.isBookmarked?.(topicId, 'topic'));
+  }
 
   function fallbackContent(topic, materials) {
     const lessons = topic.lessons || [];
@@ -226,7 +235,7 @@
     requestAnimationFrame(highlightCurrentSection);
   }, true);
 
-  const api = Object.freeze({ register, registerMany, get, hasFullLesson, render, topicProgressPercent });
+  const api = Object.freeze({ register, registerMany, get, hasFullLesson, getRegisteredTopicIds, getProgress, isBookmarked, render, topicProgressPercent });
   window.AtlasTextbook = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();

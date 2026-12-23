@@ -88,7 +88,8 @@
         title: topic.name,
         description: topic.description || '',
         gradeIds: topic.gradeIds || (topic.gradeId ? [topic.gradeId] : []),
-        ready: false,
+        ready: Boolean(window.AtlasTextbook?.hasFullLesson(topic.id)),
+        fullLesson: Boolean(window.AtlasTextbook?.hasFullLesson(topic.id)),
       })),
     }));
 
@@ -136,6 +137,10 @@
   /* ---------- small pieces of markup ---------- */
   const topicMeta = topic => {
     if (!topic.ready) return topic.description || 'Notes coming soon';
+    if (topic.fullLesson) {
+      const lesson = window.AtlasTextbook.get(topic.id);
+      return `${lesson.sections.length} sections · full lesson`;
+    }
     return topic.kind === 'little'
       ? `${topic.cards.length} pictures · ${topic.quiz.length} questions`
       : `${topic.sections.length} sections · ${topic.quiz.length} quiz questions${topic.minutes ? ` · ${topic.minutes} min` : ''}`;
@@ -144,11 +149,14 @@
   const bar = percent => `<div class="lf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span style="width:${percent}%"></span></div>`;
 
   function topicRow(subject, topic, index) {
-    const done = isDone(topic.id);
+    const textbookPercent = topic.fullLesson ? window.AtlasTextbook.getProgress(topic.id).percent : null;
+    const done = isDone(topic.id) || textbookPercent === 100;
+    const bookmarked = store.bookmarks.includes(topic.id) || (topic.fullLesson && window.AtlasTextbook.isBookmarked(topic.id));
     return `<li data-lf-row="${esc(norm(topic.title))}"><button type="button" class="lf-topic ${done ? 'is-done' : ''} ${topic.ready ? '' : 'is-outline'}" data-lf="open-topic" data-subject="${esc(subject.id)}" data-topic="${esc(topic.id)}">
       <span class="lf-num">${index + 1}</span>
-      <span class="lf-topic-text"><strong>${esc(topic.title)}</strong><small>${esc(topicMeta(topic))}</small></span>
+      <span class="lf-topic-text"><strong>${esc(topic.title)}</strong><small>${esc(topicMeta(topic))}${topic.fullLesson ? ` · ${textbookPercent}% read` : ''}</small></span>
       ${topic.ready ? '<span class="lf-tag">Notes ready</span>' : ''}
+      ${bookmarked ? '<span class="lf-tag" aria-label="Bookmarked">★ Saved</span>' : ''}
       <span class="lf-status" aria-label="${done ? 'Completed' : 'Open topic'}">${done ? '✓' : '›'}</span>
     </button></li>`;
   }
@@ -170,10 +178,14 @@
     const subjects = subjectsFor(category);
     const topics = allTopics(category);
     const ready = topics.filter(item => item.topic.ready);
-    const done = ready.filter(item => isDone(item.topic.id)).length;
+    const done = ready.filter(item => isTopicDone(item.topic)).length;
     const percent = ready.length ? Math.round((done * 100) / ready.length) : 0;
     const last = store.lastTopic ? findTopic(store.lastTopic) : null;
-    const saved = store.bookmarks.map(findTopic).filter(Boolean);
+    const bookmarkedIds = new Set([
+      ...store.bookmarks,
+      ...ready.filter(item => item.topic.fullLesson && window.AtlasTextbook.isBookmarked(item.topic.id)).map(item => item.topic.id),
+    ]);
+    const saved = [...bookmarkedIds].map(findTopic).filter(Boolean);
     const grade = gradeLabel();
     const name = (typeof state !== 'undefined' && state.profile && state.profile.signedIn && state.profile.name) ? state.profile.name : '';
     const openAll = subjects.length <= 9;
@@ -227,6 +239,10 @@
   function neighbours(subject, topic) {
     const index = subject.topics.findIndex(item => item.id === topic.id);
     return { prev: subject.topics[index - 1] || null, next: subject.topics[index + 1] || null };
+  }
+
+  function isTopicDone(topic) {
+    return isDone(topic.id) || (topic.fullLesson && window.AtlasTextbook.getProgress(topic.id).percent === 100);
   }
 
   function lessonActions(subject, topic) {
@@ -349,6 +365,13 @@
     const found = findTopic(view.topic);
     if (!found) { view = { name: 'home' }; return homeView(category); }
     if (!found.topic.ready) return outlineView(found.subject, found.topic);
+    if (found.topic.fullLesson) {
+      return window.AtlasTextbook.render(
+        { id: found.subject.id, name: found.subject.name },
+        { id: found.topic.id, name: found.topic.title, course: { subtopics: found.subject.topics.map(item => ({ id: item.id, name: item.title })) } },
+        { backAttr: 'data-lf-back-home', navAttr: 'data-lf-topic-nav', practiceAttr: 'data-practice-topic', ask: false, bookmarked: window.AtlasTextbook.isBookmarked(found.topic.id) }
+      );
+    }
     return found.topic.kind === 'little' ? littleView(found.subject, found.topic) : lessonView(found.subject, found.topic);
   }
 
@@ -439,6 +462,14 @@
   }
 
   document.addEventListener('click', event => {
+    const back = event.target.closest('[data-lf-back-home]');
+    if (back) { view = { name: 'home' }; rerender(true); return; }
+    const textbookNav = event.target.closest('[data-lf-topic-nav]');
+    if (textbookNav) {
+      const found = findTopic(textbookNav.dataset.lfTopicNav);
+      if (found) { openTopic(found.subject.id, found.topic.id); rerender(true); }
+      return;
+    }
     const el = event.target.closest('[data-lf]');
     if (!el || el.disabled) return;
     const action = el.dataset.lf;
